@@ -1,3 +1,4 @@
+import Toybox.Attention;
 import Toybox.Graphics;
 import Toybox.Lang;
 import Toybox.Position;
@@ -30,11 +31,17 @@ class StationHopView extends WatchUi.View {
 
     function onTick() as Void {
         _state.update(Position.getInfo(), Time.now().value());
+        if (_state.consumeArrivalEvent()) {
+            vibrate();
+        }
         WatchUi.requestUpdate();
     }
 
     function setPosition(info as Position.Info) as Void {
         _state.update(info, Time.now().value());
+        if (_state.consumeArrivalEvent()) {
+            vibrate();
+        }
         WatchUi.requestUpdate();
     }
 
@@ -42,31 +49,48 @@ class StationHopView extends WatchUi.View {
         dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_BLACK);
         dc.clear();
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-        if (_state.isNavigating()) {
-            drawNavigation(dc);
-        } else {
-            drawCandidates(dc);
+        if (_state.isModeMenuOpen()) {
+            drawModeMenu(dc);
+            return;
         }
+        if (_state.isNavigating()) {
+            if (_state.isArrived()) {
+                drawArrival(dc);
+            } else {
+                drawNavigation(dc);
+            }
+            return;
+        }
+        if (_state.isHopFinished()) {
+            drawHopFinished(dc);
+            return;
+        }
+        drawCandidates(dc);
     }
 
     private function drawCandidates(dc as Dc) as Void {
         var w = dc.getWidth();
-        dc.drawText(w / 2, 24, Graphics.FONT_SMALL, "Station Hop", Graphics.TEXT_JUSTIFY_CENTER);
+        dc.drawText(w / 2, 10, Graphics.FONT_XTINY, "Station Hop", Graphics.TEXT_JUSTIFY_CENTER);
+        var modeLabel = "自由探索";
+        if (_state.getMode().equals(StationHopMode.HOP)) {
+            modeLabel = "駅めぐり";
+        }
+        dc.drawText(w / 2, 34, Graphics.FONT_XTINY, modeLabel, Graphics.TEXT_JUSTIFY_CENTER);
         if (!_state.hasFix()) {
-            dc.drawText(w / 2, 60, Graphics.FONT_SMALL, "GPS待機", Graphics.TEXT_JUSTIFY_CENTER);
-            dc.drawText(w / 2, 90, Graphics.FONT_XTINY, "位置情報を取得中", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(w / 2, 80, Graphics.FONT_SMALL, "GPS待機", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(w / 2, 110, Graphics.FONT_XTINY, "位置情報を取得中", Graphics.TEXT_JUSTIFY_CENTER);
             return;
         }
         var candidates = _state.getCandidates();
         if (candidates.size() == 0) {
-            dc.drawText(w / 2, 60, Graphics.FONT_SMALL, "データ範囲外", Graphics.TEXT_JUSTIFY_CENTER);
-            dc.drawText(w / 2, 90, Graphics.FONT_XTINY, "対応地域外です", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(w / 2, 80, Graphics.FONT_SMALL, "データ範囲外", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(w / 2, 110, Graphics.FONT_XTINY, "対応地域外です", Graphics.TEXT_JUSTIFY_CENTER);
             return;
         }
-        dc.drawText(w / 2, 60, Graphics.FONT_XTINY, "近くの駅", Graphics.TEXT_JUSTIFY_CENTER);
+        dc.drawText(w / 2, 62, Graphics.FONT_XTINY, "近くの駅", Graphics.TEXT_JUSTIFY_CENTER);
         var selected = _state.getSelectedIndex();
-        var rowHeight = 24;
-        var startY = 78;
+        var rowHeight = 23;
+        var startY = 90;
         for (var i = 0; i < candidates.size(); i++) {
             var y = startY + i * rowHeight;
             var c = candidates[i] as Dictionary;
@@ -93,6 +117,7 @@ class StationHopView extends WatchUi.View {
             dc.drawText(360, y, Graphics.FONT_XTINY, dist, Graphics.TEXT_JUSTIFY_RIGHT);
         }
         dc.drawText(w / 2, 325, Graphics.FONT_XTINY, "UP/DOWN 選択 START", Graphics.TEXT_JUSTIFY_CENTER);
+        dc.drawText(w / 2, 350, Graphics.FONT_XTINY, "BACK モード", Graphics.TEXT_JUSTIFY_CENTER);
     }
 
     private function drawNavigation(dc as Dc) as Void {
@@ -114,9 +139,20 @@ class StationHopView extends WatchUi.View {
         if (line.length() > 0) {
             dc.drawText(
                 w / 2,
-                60,
+                72,
                 Graphics.FONT_XTINY,
                 fitText(dc, line, Graphics.FONT_XTINY, 300),
+                Graphics.TEXT_JUSTIFY_CENTER
+            );
+        }
+        if (_state.isArrivalNotice()) {
+            dc.drawText(w / 2, 100, Graphics.FONT_SMALL, "到着", Graphics.TEXT_JUSTIFY_CENTER);
+        } else if (_state.getMode().equals(StationHopMode.HOP)) {
+            dc.drawText(
+                w / 2,
+                100,
+                Graphics.FONT_XTINY,
+                Lang.format("訪問 $1$ 駅", [_state.getVisitedCount()]),
                 Graphics.TEXT_JUSTIFY_CENTER
             );
         }
@@ -139,6 +175,86 @@ class StationHopView extends WatchUi.View {
         var dist = Nav.formatDistance(rel[:distance] as Float);
         dc.drawText(w / 2, 300, Graphics.FONT_MEDIUM, dist, Graphics.TEXT_JUSTIFY_CENTER);
         dc.drawText(w / 2, 350, Graphics.FONT_XTINY, "BACK 候補", Graphics.TEXT_JUSTIFY_CENTER);
+    }
+
+    private function drawArrival(dc as Dc) as Void {
+        var w = dc.getWidth();
+        var target = _state.getTarget();
+        if (target == null) {
+            dc.drawText(w / 2, 150, Graphics.FONT_SMALL, "到着", Graphics.TEXT_JUSTIFY_CENTER);
+            return;
+        }
+        var name = target[:name] as String;
+        dc.drawText(w / 2, 30, Graphics.FONT_SMALL, "到着", Graphics.TEXT_JUSTIFY_CENTER);
+        dc.drawText(
+            w / 2,
+            60,
+            Graphics.FONT_SMALL,
+            fitText(dc, name, Graphics.FONT_SMALL, 300),
+            Graphics.TEXT_JUSTIFY_CENTER
+        );
+        if (_state.getHopSetting().equals(StationHopMode.CONFIRM)) {
+            var next = _state.getPendingNext();
+            if (next != null) {
+                var nextStation = next as Dictionary;
+                var nextName = nextStation[:name] as String;
+                dc.drawText(w / 2, 110, Graphics.FONT_XTINY, "次の駅", Graphics.TEXT_JUSTIFY_CENTER);
+                dc.drawText(
+                    w / 2,
+                    135,
+                    Graphics.FONT_SMALL,
+                    fitText(dc, nextName, Graphics.FONT_SMALL, 300),
+                    Graphics.TEXT_JUSTIFY_CENTER
+                );
+                dc.drawText(w / 2, 325, Graphics.FONT_XTINY, "START 次へ", Graphics.TEXT_JUSTIFY_CENTER);
+                dc.drawText(w / 2, 350, Graphics.FONT_XTINY, "BACK 候補", Graphics.TEXT_JUSTIFY_CENTER);
+            } else {
+                dc.drawText(w / 2, 130, Graphics.FONT_XTINY, "近くに未訪問駅なし", Graphics.TEXT_JUSTIFY_CENTER);
+                dc.drawText(w / 2, 325, Graphics.FONT_XTINY, "START 終了", Graphics.TEXT_JUSTIFY_CENTER);
+                dc.drawText(w / 2, 350, Graphics.FONT_XTINY, "BACK 候補", Graphics.TEXT_JUSTIFY_CENTER);
+            }
+            return;
+        }
+        dc.drawText(
+            w / 2,
+            130,
+            Graphics.FONT_SMALL,
+            Lang.format("訪問 $1$ 駅", [_state.getVisitedCount()]),
+            Graphics.TEXT_JUSTIFY_CENTER
+        );
+        dc.drawText(w / 2, 325, Graphics.FONT_XTINY, "START 候補", Graphics.TEXT_JUSTIFY_CENTER);
+        dc.drawText(w / 2, 350, Graphics.FONT_XTINY, "BACK 終了", Graphics.TEXT_JUSTIFY_CENTER);
+    }
+
+    private function drawHopFinished(dc as Dc) as Void {
+        var w = dc.getWidth();
+        dc.drawText(w / 2, 60, Graphics.FONT_SMALL, "駅めぐり完了", Graphics.TEXT_JUSTIFY_CENTER);
+        dc.drawText(
+            w / 2,
+            110,
+            Graphics.FONT_MEDIUM,
+            Lang.format("訪問 $1$ 駅", [_state.getVisitedCount()]),
+            Graphics.TEXT_JUSTIFY_CENTER
+        );
+        dc.drawText(w / 2, 160, Graphics.FONT_XTINY, "近くに未訪問駅なし", Graphics.TEXT_JUSTIFY_CENTER);
+        dc.drawText(w / 2, 325, Graphics.FONT_XTINY, "START 自由探索", Graphics.TEXT_JUSTIFY_CENTER);
+        dc.drawText(w / 2, 350, Graphics.FONT_XTINY, "BACK 終了", Graphics.TEXT_JUSTIFY_CENTER);
+    }
+
+    private function drawModeMenu(dc as Dc) as Void {
+        var w = dc.getWidth();
+        var items = ["自由探索", "駅めぐり 自動", "駅めぐり 確認", "駅めぐり 停止", "終了"];
+        dc.drawText(w / 2, 30, Graphics.FONT_SMALL, "モード", Graphics.TEXT_JUSTIFY_CENTER);
+        var selected = _state.getModeMenuIndex();
+        for (var i = 0; i < items.size(); i++) {
+            var y = 70 + i * 40;
+            if (i == selected) {
+                dc.drawRectangle(40, y - 2, 310, 30);
+                dc.drawText(50, y, Graphics.FONT_XTINY, ">", Graphics.TEXT_JUSTIFY_LEFT);
+            }
+            dc.drawText(w / 2, y, Graphics.FONT_XTINY, items[i] as String, Graphics.TEXT_JUSTIFY_CENTER);
+        }
+        dc.drawText(w / 2, 350, Graphics.FONT_XTINY, "UP/DOWN 選択 START", Graphics.TEXT_JUSTIFY_CENTER);
     }
 
     private function drawArrow(dc as Dc, direction as Number) as Void {
@@ -186,7 +302,7 @@ class StationHopView extends WatchUi.View {
     private function hasDuplicateName(candidates as Array, index as Number) as Boolean {
         var name = (candidates[index] as Dictionary)[:name];
         for (var i = 0; i < candidates.size(); i++) {
-            if (i != index && (candidates[i] as Dictionary)[:name] == name) {
+            if (i != index && ((candidates[i] as Dictionary)[:name] as String).equals(name as String)) {
                 return true;
             }
         }
@@ -202,5 +318,11 @@ class StationHopView extends WatchUi.View {
             s = s.substring(0, s.length() - 1) as String;
         }
         return s + "...";
+    }
+
+    private function vibrate() as Void {
+        if (Attention has :vibrate) {
+            Attention.vibrate([new Attention.VibeProfile(50, 200)]);
+        }
     }
 }

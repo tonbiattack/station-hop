@@ -11,6 +11,69 @@ class StationHopDelegate extends WatchUi.InputDelegate {
 
     function onKey(evt as KeyEvent) as Boolean {
         var key = evt.getKey();
+        if (_state.isModeMenuOpen()) {
+            if (key == WatchUi.KEY_UP) {
+                _state.moveModeMenu(-1);
+                WatchUi.requestUpdate();
+                return true;
+            }
+            if (key == WatchUi.KEY_DOWN) {
+                _state.moveModeMenu(1);
+                WatchUi.requestUpdate();
+                return true;
+            }
+            if (key == WatchUi.KEY_START || key == WatchUi.KEY_ENTER) {
+                if (!_state.selectModeMenu()) {
+                    WatchUi.popView(WatchUi.SLIDE_RIGHT);
+                }
+                WatchUi.requestUpdate();
+                return true;
+            }
+            if (key == WatchUi.KEY_ESC) {
+                _state.closeModeMenu();
+                WatchUi.requestUpdate();
+                return true;
+            }
+            return true;
+        }
+        if (key == WatchUi.KEY_MENU || key == WatchUi.KEY_LIGHT) {
+            _state.openModeMenu();
+            WatchUi.requestUpdate();
+            return true;
+        }
+        if (_state.isArrived()) {
+            if (key == WatchUi.KEY_START || key == WatchUi.KEY_ENTER) {
+                if (_state.getHopSetting().equals(StationHopMode.CONFIRM)) {
+                    _state.confirmNext();
+                } else if (_state.getHopSetting().equals(StationHopMode.STOP)) {
+                    _state.skipTarget();
+                }
+                WatchUi.requestUpdate();
+                return true;
+            }
+            if (key == WatchUi.KEY_ESC) {
+                if (_state.getHopSetting().equals(StationHopMode.CONFIRM)) {
+                    _state.declineNext();
+                    WatchUi.requestUpdate();
+                } else {
+                    WatchUi.popView(WatchUi.SLIDE_RIGHT);
+                }
+                return true;
+            }
+            return false;
+        }
+        if (_state.isHopFinished()) {
+            if (key == WatchUi.KEY_START || key == WatchUi.KEY_ENTER) {
+                _state.setMode(StationHopMode.FREE, StationHopMode.AUTO);
+                WatchUi.requestUpdate();
+                return true;
+            }
+            if (key == WatchUi.KEY_ESC) {
+                WatchUi.popView(WatchUi.SLIDE_RIGHT);
+                return true;
+            }
+            return false;
+        }
         if (key == WatchUi.KEY_UP) {
             if (_state.moveSelection(-1)) {
                 WatchUi.requestUpdate();
@@ -34,7 +97,8 @@ class StationHopDelegate extends WatchUi.InputDelegate {
                 _state.backToCandidates();
                 WatchUi.requestUpdate();
             } else {
-                WatchUi.popView(WatchUi.SLIDE_RIGHT);
+                _state.openModeMenu();
+                WatchUi.requestUpdate();
             }
             return true;
         }
