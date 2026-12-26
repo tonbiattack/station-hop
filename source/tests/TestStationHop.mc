@@ -410,22 +410,42 @@ function testHopModeMenu(logger as Test.Logger) as Boolean {
     Test.assertEqual(state.getModeMenuIndex(), 0);
     Test.assert(state.moveModeMenu(1));
     Test.assertEqual(state.getModeMenuIndex(), 1);
-    Test.assert(state.selectModeMenu());
+    Test.assertEqual(state.selectModeMenu(), StationHopMenu.ACTION_MODE);
     Test.assert(!state.isModeMenuOpen());
     Test.assertEqual(state.getMode(), StationHopMode.HOP);
     Test.assertEqual(state.getHopSetting(), StationHopMode.AUTO);
     state.openModeMenu();
     Test.assertEqual(state.getModeMenuIndex(), 1);
     state.moveModeMenu(1);
-    Test.assert(state.selectModeMenu());
+    Test.assertEqual(state.selectModeMenu(), StationHopMenu.ACTION_MODE);
     Test.assertEqual(state.getHopSetting(), StationHopMode.CONFIRM);
     state.openModeMenu();
     state.moveModeMenu(1);
-    Test.assert(state.selectModeMenu());
+    Test.assertEqual(state.selectModeMenu(), StationHopMenu.ACTION_MODE);
     Test.assertEqual(state.getHopSetting(), StationHopMode.STOP);
     state.openModeMenu();
     state.moveModeMenu(1);
-    Test.assert(!state.selectModeMenu());
+    Test.assertEqual(state.selectModeMenu(), StationHopMenu.ACTION_TOGGLE_RECORDING);
+    state.openModeMenu();
+    state.moveModeMenu(1);
+    state.moveModeMenu(1);
+    Test.assertEqual(state.selectModeMenu(), StationHopMenu.ACTION_EXIT_SAVE);
+    state.openModeMenu();
+    state.moveModeMenu(1);
+    state.moveModeMenu(1);
+    state.moveModeMenu(1);
+    Test.assertEqual(state.selectModeMenu(), StationHopMenu.ACTION_EXIT_DISCARD);
+    state.openModeMenu();
+    state.moveModeMenu(1);
+    state.moveModeMenu(1);
+    state.moveModeMenu(1);
+    state.moveModeMenu(1);
+    Test.assertEqual(state.getModeMenuIndex(), 0);
+    Test.assertEqual(state.selectModeMenu(), StationHopMenu.ACTION_MODE);
+    Test.assertEqual(state.getMode(), StationHopMode.FREE);
+    state.openModeMenu();
+    state.moveModeMenu(-1);
+    Test.assertEqual(state.getModeMenuIndex(), 6);
     return true;
 }
 
@@ -516,3 +536,4 @@ function testHopSkipTarget(logger as Test.Logger) as Boolean {
     Test.assert(state.getCandidates().size() > 0);
     return true;
 }
+

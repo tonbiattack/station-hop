@@ -89,7 +89,7 @@ python -m unittest discover -s tests -v
 
 確認済み（2026-12-26, SDK 9.3.0, fr165m）:
 
-- `monkeyc` ビルド成功。Issue #5 時点のビルド統計: Code 11774 bytes / Data 199704 bytes / Total 211478 bytes (26.89% of 786432)、PRG 328908 bytes。
+- `monkeyc` ビルド成功。Issue #6 時点のビルド統計: Code 12628 bytes / Data 200200 bytes / Total 212828 bytes (27.06% of 786432)、PRG 332348 bytes。
 - Monkey C 単体テスト 57 件 PASS（`./scripts/test.ps1 -Device fr165m`）。Python テスト 31 件 PASS。
 - 自由探索モード: GPS待機 → 候補一覧（近隣10駅、駅名・相対方向・直線距離）→ UP/DOWN 選択 → START 決定 → ナビ画面（駅名・路線名・矢印・距離）→ BACK で候補へ戻る。
 - 駅巡りモード: BACK でモードメニュー（自由探索 / 駅めぐり 自動 / 駅めぐり 確認 / 駅めぐり 停止 / 終了）。候補一覧で START するとナビ開始。到着後は「到着」「次の駅」を表示し、確認式では START で次駅へ進む。自動式では到着後に次の未訪問駅へ切り替わる。
@@ -102,6 +102,9 @@ python -m unittest discover -s tests -v
 - `Position.getInfo()` のポーリングで緯度経度取得（35.658000, 139.701600）。
 - 物理ボタン UP/DOWN/START/BACK の入力。fr165m では LIGHT/KEY_MENU がアプリに届かないため、モードメニューは BACK で開く。
 - `ActivityRecording.createSession({:name=>"Station Hop Probe", :sport=>Activity.SPORT_GENERIC})` の start / stop / save / discard。
+- アクティビティ記録: モードメニューの「記録 開始」で `ActivityRecording` セッションを開始し、「記録 一時停止 / 記録 再開 / 記録を保存して終了 / 記録を破棄して終了」を選べる。`Session.stop()` を一時停止、`Session.start()` を再開として扱う（SDK に pause/resume はない）。シミュレーターで `save=true` / `discard=true` を確認。FIT ファイルはシミュレーターの仮想ファイルシステムに保存され、ホストの `%APPDATA%\Garmin` には出ない。
+- 記録中は候補画面右上に `REC`、一時停止中は `PAUSE` を表示する。モードメニューは7項目（自由探索 / 駅めぐり 自動 / 駅めぐり 確認 / 駅めぐり 停止 / 記録 一時停止・再開・開始 / 記録を保存して終了 / 記録を破棄して終了）。
+- メモリ使用量（シミュレーター表示）: Issue #6 時点で約498KB（上限763.6KB表示）。記録の有無で大きな差は見られなかった。Issue #5 時点では約214KBと表示されており、表示値の変動要因は未確認。実機での計測が必要。
 - 日本語文字列の表示（シミュレーター言語 jpn）。
 
 未確認（実機が必要）:
@@ -115,6 +118,14 @@ python -m unittest discover -s tests -v
 - `ActivityRecording` の Garmin Connect 同期、標準ランとの記録差異。
 - コンパス / 停止時の方位、振動、実機の日本語フォント表示。
 - Data Field としての動作。
+
+### Issue #6 のシミュレーター確認メモ
+
+- 記録はモードメニューの「記録 開始」で手動開始する。モードメニューで一時停止・再開・保存・破棄を操作できる。
+- 記録の保存は `Session.stop()` 後に `Session.save()`、破棄は `Session.stop()` 後に `Session.discard()`。どちらもシミュレーターで `true` を返した。
+- シミュレーターの FIT ファイルはホストの `%APPDATA%\Garmin` には保存されず、シミュレーター内の仮想ファイルシステムに保存される。実機での Garmin Connect 同期は未検証。
+- 画面更新は1秒（`Timer`）、候補再検索は移動50mまたは15秒。記録中も同じ周期で動く。
+- 30分以上の連続動作・電池消費・実機メモリは未検証。シミュレーターのメモリ表示は 498.0/763.6 KB 前後で推移した。
 
 ### Issue #5 のシミュレーター確認メモ
 

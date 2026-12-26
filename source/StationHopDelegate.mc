@@ -3,10 +3,12 @@ import Toybox.WatchUi;
 
 class StationHopDelegate extends WatchUi.InputDelegate {
     private var _state as StationHopState;
+    private var _recorder as StationHopRecorder;
 
-    function initialize(state as StationHopState) {
+    function initialize(state as StationHopState, recorder as StationHopRecorder) {
         InputDelegate.initialize();
         _state = state;
+        _recorder = recorder;
     }
 
     function onKey(evt as KeyEvent) as Boolean {
@@ -23,8 +25,21 @@ class StationHopDelegate extends WatchUi.InputDelegate {
                 return true;
             }
             if (key == WatchUi.KEY_START || key == WatchUi.KEY_ENTER) {
-                if (!_state.selectModeMenu()) {
+                var action = _state.selectModeMenu();
+                if (action == StationHopMenu.ACTION_TOGGLE_RECORDING) {
+                    _recorder.togglePause();
+                    WatchUi.requestUpdate();
+                    return true;
+                }
+                if (action == StationHopMenu.ACTION_EXIT_SAVE) {
+                    _recorder.save();
                     WatchUi.popView(WatchUi.SLIDE_RIGHT);
+                    return true;
+                }
+                if (action == StationHopMenu.ACTION_EXIT_DISCARD) {
+                    _recorder.discard();
+                    WatchUi.popView(WatchUi.SLIDE_RIGHT);
+                    return true;
                 }
                 WatchUi.requestUpdate();
                 return true;
