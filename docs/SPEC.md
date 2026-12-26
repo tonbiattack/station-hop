@@ -37,6 +37,14 @@
 - フッターは丸型で見切れないよう `UP/DOWN 選択 START` に短縮。`START 決定` は候補選択後の画面遷移で満たす。
 - シミュレーター（fr165m）で GPS待機→候補→選択→ナビ→BACK、GPS喪失、データ範囲外、選択維持を確認。実機は未確認。
 
+### 4.2 実装メモ（Issue #9）
+
+- 距離帯フィルタを追加。モードメニューの「距離帯」から すべて / 1km未満 / 1〜3km / 3〜5km / 5km以上 を選ぶ。
+- 距離帯は候補一覧と駅巡りの次駅検索に適用する。自由探索の最大候補距離は50km、駅巡りの次駅最大距離は5kmのまま。距離帯の上限がそれより小さい場合は距離帯を優先する。
+- 候補一覧の見出しに現在の距離帯を表示する（例: `近くの駅 1km未満`）。距離帯に候補がない場合は「距離帯に候補なし」、データ範囲外は「データ範囲外」を表示する。
+- 距離帯変更後も選択中の駅ID・目的駅IDは固定する。距離帯はセッション内のみ保持し、アプリ終了で「すべて」に戻る。
+- 単体テスト `testDistanceMenu` / `testDistanceBandBoundaries` / `testDistanceBandFiltersCandidates` / `testDistanceBandOutOfRange` / `testDistanceBandHopFinished` / `testDistanceBandKeepsTarget` を追加。シミュレーター（fr165m）で距離帯メニュー、1km未満の候補絞り込み、駅巡り5km以上の「距離帯に候補なし」を確認。実機は未確認。
+
 ## 5. ナビゲーション計算
 - 度→ラジアン変換を統一し、Haversineで直線距離、球面上の初期方位角を計算。
 - 目的地方位=真北基準。相対角 = normalize(destinationBearing - heading)、0°が正面、90°が右。画面座標系に変換して矢印を描画。

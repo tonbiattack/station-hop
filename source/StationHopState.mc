@@ -15,7 +15,8 @@ module StationHopMenu {
     const ACTION_EXIT_SAVE = 1;
     const ACTION_EXIT_DISCARD = 2;
     const ACTION_TOGGLE_RECORDING = 3;
-    const SIZE = 7;
+    const ACTION_DISTANCE = 4;
+    const SIZE = 8;
 }
 
 class StationHopState {
@@ -59,6 +60,12 @@ class StationHopState {
 
     private var _modeMenuOpen as Boolean = false;
     private var _modeMenuIndex as Number = 0;
+
+    private var _distanceBand as String = StationHopDistance.ALL;
+    private var _distanceMenuOpen as Boolean = false;
+    private var _distanceMenuIndex as Number = 0;
+    private var _outOfRange as Boolean = false;
+    private var _bandEmpty as Boolean = false;
 
     function initialize() {
     }
@@ -137,6 +144,45 @@ class StationHopState {
         _lastSearchAt = 0;
         _arrivalCount = 0;
         _hopFinished = false;
+        _outOfRange = false;
+        _bandEmpty = false;
+    }
+
+    private function searchCandidates() as Array {
+        var max = MAX_CANDIDATE_DISTANCE_M;
+        if (_mode.equals(MODE_HOP)) {
+            max = NEXT_STATION_MAX_DISTANCE_M;
+        }
+        var bandMax = StationHopDistance.maxMeters(_distanceBand);
+        if (bandMax != null && (bandMax as Float) < max) {
+            max = bandMax as Float;
+        }
+        var min = StationHopDistance.minMeters(_distanceBand);
+        var limit = StationSearch.DEFAULT_LIMIT;
+        if (_mode.equals(MODE_HOP) || !_distanceBand.equals(StationHopDistance.ALL)) {
+            limit = HOP_SEARCH_LIMIT;
+        }
+        var raw = StationSearch.nearest(
+            _lat as Float,
+            _lon as Float,
+            limit,
+            max,
+            min
+        );
+        if (!_mode.equals(MODE_HOP)) {
+            return raw;
+        }
+        var filtered = [];
+        for (var i = 0; i < raw.size(); i++) {
+            var station = raw[i] as Dictionary;
+            if (!_visited.hasKey(station[:id])) {
+                filtered.add(station);
+                if (filtered.size() >= StationSearch.DEFAULT_LIMIT) {
+                    break;
+                }
+            }
+        }
+        return filtered;
     }
 
     // Re-search when the runner has moved 50 m or 15 seconds have passed.
@@ -163,31 +209,22 @@ class StationHopState {
         if (_candidates.size() > 0 && _selectedIndex >= 0 && _selectedIndex < _candidates.size()) {
             oldId = (_candidates[_selectedIndex] as Dictionary)[:id];
         }
-        if (_mode.equals(MODE_HOP)) {
-            var raw = StationSearch.nearest(
+        _candidates = searchCandidates();
+        _outOfRange = false;
+        _bandEmpty = false;
+        if (_candidates.size() == 0) {
+            var any = StationSearch.nearest(
                 _lat as Float,
                 _lon as Float,
-                HOP_SEARCH_LIMIT,
-                NEXT_STATION_MAX_DISTANCE_M
+                1,
+                MAX_CANDIDATE_DISTANCE_M,
+                null
             );
-            var filtered = [];
-            for (var i = 0; i < raw.size(); i++) {
-                var station = raw[i] as Dictionary;
-                if (!_visited.hasKey(station[:id])) {
-                    filtered.add(station);
-                    if (filtered.size() >= StationSearch.DEFAULT_LIMIT) {
-                        break;
-                    }
-                }
+            if (any.size() == 0) {
+                _outOfRange = true;
+            } else if (!_distanceBand.equals(StationHopDistance.ALL)) {
+                _bandEmpty = true;
             }
-            _candidates = filtered;
-        } else {
-            _candidates = StationSearch.nearest(
-                _lat as Float,
-                _lon as Float,
-                StationSearch.DEFAULT_LIMIT,
-                MAX_CANDIDATE_DISTANCE_M
-            );
         }
         _lastSearchLat = _lat;
         _lastSearchLon = _lon;
@@ -338,17 +375,9 @@ class StationHopState {
         if (!_hasFix || _lat == null || _lon == null) {
             return null;
         }
-        var raw = StationSearch.nearest(
-            _lat as Float,
-            _lon as Float,
-            HOP_SEARCH_LIMIT,
-            NEXT_STATION_MAX_DISTANCE_M
-        );
-        for (var i = 0; i < raw.size(); i++) {
-            var station = raw[i] as Dictionary;
-            if (!_visited.hasKey(station[:id])) {
-                return station;
-            }
+        var candidates = searchCandidates();
+        if (candidates.size() > 0) {
+            return candidates[0] as Dictionary;
         }
         return null;
     }
@@ -473,7 +502,67 @@ class StationHopState {
         if (index == 5) {
             return StationHopMenu.ACTION_EXIT_SAVE;
         }
-        return StationHopMenu.ACTION_EXIT_DISCARD;
+        if (index == 6) {
+            return StationHopMenu.ACTION_EXIT_DISCARD;
+        }
+        return StationHopMenu.ACTION_DISTANCE;
+    }
+
+    function openDistanceMenu() as Void {
+        _modeMenuOpen = false;
+        _distanceMenuOpen = true;
+        _distanceMenuIndex = StationHopDistance.indexOf(_distanceBand);
+    }
+
+    function closeDistanceMenu() as Void {
+        _distanceMenuOpen = false;
+    }
+
+    function isDistanceMenuOpen() as Boolean {
+        return _distanceMenuOpen;
+    }
+
+    function getDistanceMenuIndex() as Number {
+        return _distanceMenuIndex;
+    }
+
+    function moveDistanceMenu(delta as Number) as Boolean {
+        if (!_distanceMenuOpen) {
+            return false;
+        }
+        _distanceMenuIndex = (_distanceMenuIndex + delta + StationHopDistance.SIZE) % StationHopDistance.SIZE;
+        return true;
+    }
+
+    function selectDistanceMenu() as Boolean {
+        if (!_distanceMenuOpen) {
+            return false;
+        }
+        _distanceMenuOpen = false;
+        setDistanceBand(StationHopDistance.bandAt(_distanceMenuIndex));
+        return true;
+    }
+
+    function setDistanceBand(band as String) as Void {
+        _distanceBand = band;
+        _lastSearchLat = null;
+        _lastSearchLon = null;
+        _lastSearchAt = 0;
+        if (_hasFix) {
+            refreshCandidates(true);
+        }
+    }
+
+    function getDistanceBand() as String {
+        return _distanceBand;
+    }
+
+    function isOutOfRange() as Boolean {
+        return _outOfRange;
+    }
+
+    function isBandEmpty() as Boolean {
+        return _bandEmpty;
     }
 
     function consumeArrivalEvent() as Boolean {

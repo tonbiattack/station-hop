@@ -22,12 +22,12 @@ function testNearestTieBreak(logger as Test.Logger) as Boolean {
     var lons = [100, -100];
     var names = ["B", "A"];
     var lines = ["", ""];
-    var result = StationSearch.nearestFromArrays(ids, lats, lons, names, lines, 0.0, 0.0, 2, null);
+    var result = StationSearch.nearestFromArrays(ids, lats, lons, names, lines, 0.0, 0.0, 2, null, null);
     Test.assertEqual(result.size(), 2);
     Test.assertEqual(result[0][:id], 1);
     Test.assertEqual(result[1][:id], 2);
 
-    var limited = StationSearch.nearestFromArrays(ids, lats, lons, names, lines, 0.0, 0.0, 1, null);
+    var limited = StationSearch.nearestFromArrays(ids, lats, lons, names, lines, 0.0, 0.0, 1, null, null);
     Test.assertEqual(limited.size(), 1);
     Test.assertEqual(limited[0][:id], 1);
     return true;
@@ -40,7 +40,7 @@ function testNearestMaxDistance(logger as Test.Logger) as Boolean {
     var lons = [100, 1000];
     var names = ["near", "far"];
     var lines = ["", ""];
-    var result = StationSearch.nearestFromArrays(ids, lats, lons, names, lines, 0.0, 0.0, 10, 500.0);
+    var result = StationSearch.nearestFromArrays(ids, lats, lons, names, lines, 0.0, 0.0, 10, 500.0, null);
     Test.assertEqual(result.size(), 1);
     Test.assertEqual(result[0][:id], 1);
     return true;
@@ -48,7 +48,7 @@ function testNearestMaxDistance(logger as Test.Logger) as Boolean {
 
 (:test)
 function testNearestEmpty(logger as Test.Logger) as Boolean {
-    var result = StationSearch.nearestFromArrays([], [], [], [], [], 35.0, 139.0, 10, null);
+    var result = StationSearch.nearestFromArrays([], [], [], [], [], 35.0, 139.0, 10, null, null);
     Test.assertEqual(result.size(), 0);
     return true;
 }
@@ -67,7 +67,7 @@ function testNearestDense(logger as Test.Logger) as Boolean {
         names.add("S");
         lines.add("");
     }
-    var result = StationSearch.nearestFromArrays(ids, lats, lons, names, lines, 35.68, 139.767, 10, null);
+    var result = StationSearch.nearestFromArrays(ids, lats, lons, names, lines, 35.68, 139.767, 10, null, null);
     Test.assertEqual(result.size(), 10);
     Test.assertEqual(result[0][:id], 1);
     Test.assertEqual(result[9][:id], 10);
@@ -77,7 +77,7 @@ function testNearestDense(logger as Test.Logger) as Boolean {
 (:test)
 function testRealDataTokyo(logger as Test.Logger) as Boolean {
     Test.assert(StationData.COUNT > 3000);
-    var result = StationSearch.nearest(35.681236, 139.767125, 10, null);
+    var result = StationSearch.nearest(35.681236, 139.767125, 10, null, null);
     Test.assertEqual(result.size(), 10);
     Test.assertEqual(result[0][:name], "東京");
     Test.assert((result[0][:distance] as Float) < 100.0);
@@ -91,14 +91,14 @@ function testRealDataTokyo(logger as Test.Logger) as Boolean {
 
 (:test)
 function testRealDataOutOfRange(logger as Test.Logger) as Boolean {
-    var result = StationSearch.nearest(0.0, 0.0, 10, 1000.0);
+    var result = StationSearch.nearest(0.0, 0.0, 10, 1000.0, null);
     Test.assertEqual(result.size(), 0);
     return true;
 }
 
 (:test)
 function testRealDataMaxDistance(logger as Test.Logger) as Boolean {
-    var result = StationSearch.nearest(35.681236, 139.767125, 10, 500.0);
+    var result = StationSearch.nearest(35.681236, 139.767125, 10, 500.0, null);
     Test.assert(result.size() > 0);
     for (var i = 0; i < result.size(); i++) {
         Test.assert((result[i][:distance] as Float) <= 500.0);
@@ -108,16 +108,16 @@ function testRealDataMaxDistance(logger as Test.Logger) as Boolean {
 
 (:test)
 function testRealDataLimit(logger as Test.Logger) as Boolean {
-    var result = StationSearch.nearest(35.681236, 139.767125, 3, null);
+    var result = StationSearch.nearest(35.681236, 139.767125, 3, null, null);
     Test.assertEqual(result.size(), 3);
     return true;
 }
 
 (:test)
 function testRealDataFarOutside(logger as Test.Logger) as Boolean {
-    var result = StationSearch.nearest(10.0, 10.0, 10, 50000.0);
+    var result = StationSearch.nearest(10.0, 10.0, 10, 50000.0, null);
     Test.assertEqual(result.size(), 0);
-    var unlimited = StationSearch.nearest(10.0, 10.0, 10, null);
+    var unlimited = StationSearch.nearest(10.0, 10.0, 10, null, null);
     Test.assertEqual(unlimited.size(), 0);
     return true;
 }
@@ -129,7 +129,7 @@ function testNearestSameNameDifferentStations(logger as Test.Logger) as Boolean 
     var lons = [13976700, 13977000];
     var names = ["同名", "同名"];
     var lines = ["A", "B"];
-    var result = StationSearch.nearestFromArrays(ids, lats, lons, names, lines, 35.68, 139.767, 10, null);
+    var result = StationSearch.nearestFromArrays(ids, lats, lons, names, lines, 35.68, 139.767, 10, null, null);
     Test.assertEqual(result.size(), 2);
     Test.assertEqual(result[0][:id], 1);
     Test.assertEqual(result[1][:id], 2);

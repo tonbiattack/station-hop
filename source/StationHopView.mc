@@ -51,6 +51,10 @@ class StationHopView extends WatchUi.View {
         dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_BLACK);
         dc.clear();
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+        if (_state.isDistanceMenuOpen()) {
+            drawDistanceMenu(dc);
+            return;
+        }
         if (_state.isModeMenuOpen()) {
             drawModeMenu(dc);
             return;
@@ -90,11 +94,20 @@ class StationHopView extends WatchUi.View {
         }
         var candidates = _state.getCandidates();
         if (candidates.size() == 0) {
-            dc.drawText(w / 2, 80, Graphics.FONT_SMALL, "データ範囲外", Graphics.TEXT_JUSTIFY_CENTER);
-            dc.drawText(w / 2, 110, Graphics.FONT_XTINY, "対応地域外です", Graphics.TEXT_JUSTIFY_CENTER);
+            if (_state.isBandEmpty()) {
+                dc.drawText(w / 2, 80, Graphics.FONT_SMALL, "距離帯に候補なし", Graphics.TEXT_JUSTIFY_CENTER);
+                dc.drawText(w / 2, 110, Graphics.FONT_XTINY, "BACK で距離帯変更", Graphics.TEXT_JUSTIFY_CENTER);
+            } else {
+                dc.drawText(w / 2, 80, Graphics.FONT_SMALL, "データ範囲外", Graphics.TEXT_JUSTIFY_CENTER);
+                dc.drawText(w / 2, 110, Graphics.FONT_XTINY, "対応地域外です", Graphics.TEXT_JUSTIFY_CENTER);
+            }
             return;
         }
-        dc.drawText(w / 2, 62, Graphics.FONT_XTINY, "近くの駅", Graphics.TEXT_JUSTIFY_CENTER);
+        var header = "近くの駅";
+        if (!_state.getDistanceBand().equals(StationHopDistance.ALL)) {
+            header = "近くの駅 " + StationHopDistance.label(_state.getDistanceBand());
+        }
+        dc.drawText(w / 2, 62, Graphics.FONT_XTINY, header, Graphics.TEXT_JUSTIFY_CENTER);
         var selected = _state.getSelectedIndex();
         var rowHeight = 23;
         var startY = 90;
@@ -243,9 +256,36 @@ class StationHopView extends WatchUi.View {
             Lang.format("訪問 $1$ 駅", [_state.getVisitedCount()]),
             Graphics.TEXT_JUSTIFY_CENTER
         );
+        if (_state.isBandEmpty()) {
+            dc.drawText(w / 2, 160, Graphics.FONT_XTINY, "距離帯に候補なし", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(w / 2, 325, Graphics.FONT_XTINY, "START 自由探索", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(w / 2, 350, Graphics.FONT_XTINY, "BACK モード", Graphics.TEXT_JUSTIFY_CENTER);
+            return;
+        }
         dc.drawText(w / 2, 160, Graphics.FONT_XTINY, "近くに未訪問駅なし", Graphics.TEXT_JUSTIFY_CENTER);
         dc.drawText(w / 2, 325, Graphics.FONT_XTINY, "START 自由探索", Graphics.TEXT_JUSTIFY_CENTER);
         dc.drawText(w / 2, 350, Graphics.FONT_XTINY, "BACK 終了", Graphics.TEXT_JUSTIFY_CENTER);
+    }
+
+    private function drawDistanceMenu(dc as Dc) as Void {
+        var w = dc.getWidth();
+        dc.drawText(w / 2, 30, Graphics.FONT_SMALL, "距離帯", Graphics.TEXT_JUSTIFY_CENTER);
+        var selected = _state.getDistanceMenuIndex();
+        for (var i = 0; i < StationHopDistance.SIZE; i++) {
+            var y = 70 + i * 34;
+            if (i == selected) {
+                dc.drawRectangle(40, y - 2, 310, 28);
+                dc.drawText(50, y, Graphics.FONT_XTINY, ">", Graphics.TEXT_JUSTIFY_LEFT);
+            }
+            dc.drawText(
+                w / 2,
+                y,
+                Graphics.FONT_XTINY,
+                StationHopDistance.label(StationHopDistance.bandAt(i)),
+                Graphics.TEXT_JUSTIFY_CENTER
+            );
+        }
+        dc.drawText(w / 2, 320, Graphics.FONT_XTINY, "UP/DOWN START", Graphics.TEXT_JUSTIFY_CENTER);
     }
 
     private function drawModeMenu(dc as Dc) as Void {
@@ -263,12 +303,13 @@ class StationHopView extends WatchUi.View {
             "駅めぐり 停止",
             recordingLabel,
             "記録を保存して終了",
-            "記録を破棄して終了"
+            "記録を破棄して終了",
+            "距離帯: " + StationHopDistance.label(_state.getDistanceBand())
         ];
         dc.drawText(w / 2, 30, Graphics.FONT_SMALL, "モード", Graphics.TEXT_JUSTIFY_CENTER);
         var selected = _state.getModeMenuIndex();
         for (var i = 0; i < items.size(); i++) {
-            var y = 70 + i * 34;
+            var y = 64 + i * 30;
             if (i == selected) {
                 dc.drawRectangle(40, y - 2, 310, 28);
                 dc.drawText(50, y, Graphics.FONT_XTINY, ">", Graphics.TEXT_JUSTIFY_LEFT);

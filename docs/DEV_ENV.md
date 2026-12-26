@@ -89,8 +89,8 @@ python -m unittest discover -s tests -v
 
 確認済み（2026-12-26, SDK 9.3.0, fr165m）:
 
-- `monkeyc` ビルド成功。Issue #6 時点のビルド統計: Code 12628 bytes / Data 200200 bytes / Total 212828 bytes (27.06% of 786432)、PRG 332348 bytes。
-- Monkey C 単体テスト 57 件 PASS（`./scripts/test.ps1 -Device fr165m`）。Python テスト 31 件 PASS。
+- `monkeyc` ビルド成功。Issue #9 時点のビルド統計: Code 14565 bytes / Data 200655 bytes / Total 215220 bytes (27.37% of 786432)、PRG 338684 bytes。
+- Monkey C 単体テスト 63 件 PASS（`./scripts/test.ps1 -Device fr165m`）。Python テスト 31 件 PASS。
 - 自由探索モード: GPS待機 → 候補一覧（近隣10駅、駅名・相対方向・直線距離）→ UP/DOWN 選択 → START 決定 → ナビ画面（駅名・路線名・矢印・距離）→ BACK で候補へ戻る。
 - 駅巡りモード: BACK でモードメニュー（自由探索 / 駅めぐり 自動 / 駅めぐり 確認 / 駅めぐり 停止 / 終了）。候補一覧で START するとナビ開始。到着後は「到着」「次の駅」を表示し、確認式では START で次駅へ進む。自動式では到着後に次の未訪問駅へ切り替わる。
 - 到着判定は目標代表点の半径75m以内で有効なGPSが連続3回。到着後10秒クールダウン。GPS喪失時は到着判定と自動切替を停止する。
@@ -118,6 +118,14 @@ python -m unittest discover -s tests -v
 - `ActivityRecording` の Garmin Connect 同期、標準ランとの記録差異。
 - コンパス / 停止時の方位、振動、実機の日本語フォント表示。
 - Data Field としての動作。
+
+### Issue #9 のシミュレーター確認メモ
+
+- モードメニューは8項目（自由探索 / 駅めぐり 自動 / 駅めぐり 確認 / 駅めぐり 停止 / 記録 一時停止・再開・開始 / 記録を保存して終了 / 記録を破棄して終了 / 距離帯）。
+- 距離帯メニューは すべて / 1km未満 / 1〜3km / 3〜5km / 5km以上 の5項目。選択後、候補一覧の見出しに `近くの駅 1km未満` のように表示される。
+- 自由探索で 1km未満 を選ぶと候補が2件に絞られることを確認。駅巡りモードで 5km以上 を選ぶと「駅めぐり完了」「距離帯に候補なし」を表示することを確認。
+- 距離帯は候補一覧と駅巡りの次駅検索に適用される。目的駅は距離帯変更後も固定される（単体テスト `testDistanceBandKeepsTarget`）。
+- 距離帯はセッション内のみ保持し、アプリ終了で「すべて」に戻る。
 
 ### Issue #6 のシミュレーター確認メモ
 
