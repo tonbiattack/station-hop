@@ -35,6 +35,41 @@
 
 `monkeyc -t` でテスト用 PRG を作り、シミュレーター上で `monkeydo <prg> fr165m /t` を実行する。シミュレーターが起動していなければ `scripts/test.ps1` が起動する。テスト関数の戻り値型 `Boolean` を使うには `import Toybox.Lang;` が必要。
 
+## 駅データの生成とテスト
+
+```powershell
+# 原本を data/raw/N02-24_GML.zip に置いて実行
+python tools/station_pipeline.py `
+  --input data/raw/N02-24_GML.zip `
+  --output data/stations.json `
+  --mc-output source/StationData.mc `
+  --regions kanto,kansai `
+  --downloaded 2026-12-26
+
+# Python テスト（変換・統合・検索）
+python -m unittest discover -s tests -v
+
+# メモリ計測（シミュレーター）
+./scripts/measure_memory.ps1 -Device fr165m -Sizes 100,500,1000,5000 -National
+```
+
+- 収録データは首都圏・関西の 3973 駅。出典・ライセンス・スキーマ・変換規則は `data/README.md` を参照。
+- `data/raw/` と `data/measure/` はコミットしない。
+- 全国データ（9033 駅）は計測用に生成できるが、アプリの既定ビルドには含めていない。
+
+### メモリ計測結果（fr165m シミュレーター）
+
+| データ | 駅数 | usedMemory (bytes) | 上限 786432 比 |
+| --- | ---: | ---: | ---: |
+| 収録データ（首都圏・関西） | 3973 | 164296 | 20.9% |
+| 合成 100 | 100 | 16648 | 2.1% |
+| 合成 500 | 500 | 33048 | 4.2% |
+| 合成 1000 | 1000 | 53552 | 6.8% |
+| 合成 5000 | 5000 | 221552 | 28.2% |
+| 全国 N02（計測のみ） | 9033 | 350208 | 44.5% |
+
+シミュレーターの結果であり、実機のメモリ・起動時間・検索時間・電池消費は未検証。
+
 ## シミュレーター操作メモ
 
 - 起動: `simulator.exe --device fr165m`
@@ -56,6 +91,9 @@
 
 - `monkeyc` ビルド成功。ビルド統計: Code 1134 bytes / Data 686 bytes / Total 1820 bytes (0.23% of 786432)、PRG 100204 bytes（Issue #1 時点のプローブ）。
 - 単体テスト `testSmoke` PASS。
+- 駅データ生成（N02-24、首都圏・関西 3973 駅）と Python テスト 31 件 PASS。
+- Monkey C の距離計算・最寄り駅検索・メモリ計測テスト 11 件 PASS（`testSmoke`、`testGeoDistance`、`testNearest*`、`testRealData*`、`testMemoryStats`）。
+- メモリ計測: 収録データ 164296 bytes (20.9%)、合成 100/500/1000/5000、全国 9033 駅 350208 bytes (44.5%)。すべてシミュレーター上。
 - `Position.getInfo()` のポーリングで緯度経度取得（35.658000, 139.701600）。
 - 物理ボタン UP/DOWN/START/BACK の入力。
 - `ActivityRecording.createSession({:name=>"Station Hop Probe", :sport=>Activity.SPORT_GENERIC})` の start / stop / save / discard。
@@ -64,6 +102,8 @@
 未確認（実機が必要）:
 
 - 実機 Forerunner 165 Music へのインストールと動作。
+- 実機のメモリ上限・起動時間・最寄り駅検索時間・電池消費。
+- 全国データ（9033 駅）の実機動作。シミュレーターでは上限内だが、実機では未検証。
 - `Position.enableLocationEvents` のコールバック（シミュレーターでは呼ばれなかったため、実装はポーリングを採用）。
 - 実機 GPS の精度・更新間隔・電池消費。
 - `ActivityRecording` の Garmin Connect 同期、標準ランとの記録差異。
