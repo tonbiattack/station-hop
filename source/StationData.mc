@@ -2,6 +2,7 @@
 // Source: 国土数値情報 鉄道データ N02-24
 // License: CC BY 4.0
 module StationData {
+    const DATA_VERSION = "国土数値情報 鉄道データ N02-24:2024-12-31:kanto,kansai:3973:504eefd4";
     const COUNT = 3973;
     const GRID_CELL_DEGREES = 0.02;
     const GRID_MIN_LAT_CELL = 1673;

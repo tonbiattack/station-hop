@@ -69,6 +69,20 @@ class StationHopDelegate extends WatchUi.InputDelegate {
                     WatchUi.requestUpdate();
                     return true;
                 }
+                if (action == StationHopMenu.ACTION_UNVISITED) {
+                    _state.toggleUnvisitedOnly();
+                    WatchUi.requestUpdate();
+                    return true;
+                }
+                if (action == StationHopMenu.ACTION_RESET_HISTORY) {
+                    var dialog = new WatchUi.Confirmation("履歴を初期化しますか？");
+                    WatchUi.pushView(
+                        dialog,
+                        new StationHopResetDelegate(_state),
+                        WatchUi.SLIDE_IMMEDIATE
+                    );
+                    return true;
+                }
                 WatchUi.requestUpdate();
                 return true;
             }
@@ -151,5 +165,21 @@ class StationHopDelegate extends WatchUi.InputDelegate {
             return true;
         }
         return false;
+    }
+}
+
+class StationHopResetDelegate extends WatchUi.ConfirmationDelegate {
+    private var _state as StationHopState;
+
+    function initialize(state as StationHopState) {
+        ConfirmationDelegate.initialize();
+        _state = state;
+    }
+
+    function onResponse(response as WatchUi.Confirm) as Boolean {
+        if (response == WatchUi.CONFIRM_YES) {
+            _state.resetHistory();
+        }
+        return true;
     }
 }
