@@ -27,13 +27,18 @@
 ```powershell
 ./scripts/build.ps1 -Device fr165m -Output bin/station-hop.prg
 ./scripts/test.ps1 -Device fr165m
+python -m unittest discover -s tests -v
 ```
 
 署名鍵は `keys/` に置き、コミットしない。詳細は [docs/DEV_ENV.md](docs/DEV_ENV.md) を参照。
 
+## 駅データ
+
+首都圏・関西の 3973 駅を収録しています。国土数値情報 N02-24（CC BY 4.0）を加工したもので、出典・変換規則・メモリ計測は [data/README.md](data/README.md) を参照してください。全国データは計測のみで、既定ビルドには含めていません。
+
 ## ライセンス
 
 - コード: [MIT](LICENSE)
-- 駅データ: 国土数値情報 N02 を利用条件に従って加工（CC BY 4.0）。詳細は `data/README.md` を参照。
+- 駅データ: 国土数値情報 N02 を利用条件に従って加工（CC BY 4.0）。詳細は [data/README.md](data/README.md) を参照。
 
 直線方向を示す探索補助であり、道路経路・安全な通行経路を保証するものではない。
