@@ -299,6 +299,27 @@ class DatasetTests(unittest.TestCase):
         self.assertIn('"NameOne"', text)
         self.assertIn('"NameTwo"', text)
 
+    def test_write_monkeyc_field(self):
+        features = sp.load_station_features(FIXTURE)
+        dataset = sp.build_dataset(features, ["kanto", "kansai"], {"source": "synthetic"})
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "StationDataFieldData.mc"
+            sp.write_monkeyc_field(dataset, path)
+            text = path.read_text(encoding="utf-8")
+        self.assertIn("module StationData {", text)
+        self.assertIn("const COUNT = 10;", text)
+        self.assertIn("const GRID_CELL_DEGREES = 0.05;", text)
+        self.assertIn("var LATS = [", text)
+        self.assertIn("var LONS = [", text)
+        self.assertIn("var NAMES = [", text)
+        self.assertIn("var GRID_KEYS = [", text)
+        self.assertIn("var GRID_STARTS = [", text)
+        self.assertIn("var GRID_INDICES = [", text)
+        self.assertNotIn("var IDS = [", text)
+        self.assertNotIn("var LINES = [", text)
+        self.assertNotIn("var REGION_IDS = [", text)
+        self.assertNotIn("var REGION_COUNTS = [", text)
+
     def test_mc_escape(self):
         self.assertEqual(sp._mc_escape('a"b\\c\nd'), 'a\\"b\\\\c\\nd')
 

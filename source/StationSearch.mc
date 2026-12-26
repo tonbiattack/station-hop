@@ -25,6 +25,21 @@ module StationSearch {
         return _getImpl().nearest(lat, lon, limit, maxDistance, minDistance);
     }
 
+    // Nearest single station from the generated StationData arrays.
+    // Used by the Data Field, whose memory limit is much smaller than the
+    // Device App's. Avoids building a candidate list for every station.
+    function nearestOne(
+        lat as Float,
+        lon as Float,
+        maxDistance as Float?,
+        minDistance as Float?
+    ) as Dictionary? {
+        if (_impl == null) {
+            _impl = new StationSearchImpl();
+        }
+        return (_impl as StationSearchImpl).nearestOne(lat, lon, maxDistance, minDistance);
+    }
+
     // Same search with explicit arrays, used by unit tests and fixtures.
     function nearestFromArrays(
         ids as Array,
@@ -194,6 +209,133 @@ class StationSearchImpl {
             }
         }
         return top;
+    }
+
+    function nearestOne(
+        lat as Float,
+        lon as Float,
+        maxDistance as Float?,
+        minDistance as Float?
+    ) as Dictionary? {
+        var cellDeg = StationData.GRID_CELL_DEGREES;
+        var latCell = Math.floor(lat / cellDeg).toNumber();
+        var lonCell = Math.floor(lon / cellDeg).toNumber();
+        var minLat = StationData.GRID_MIN_LAT_CELL;
+        var maxLat = StationData.GRID_MAX_LAT_CELL;
+        var minLon = StationData.GRID_MIN_LON_CELL;
+        var maxLon = StationData.GRID_MAX_LON_CELL;
+        var nearestLat = latCell;
+        if (nearestLat < minLat) {
+            nearestLat = minLat;
+        }
+        if (nearestLat > maxLat) {
+            nearestLat = maxLat;
+        }
+        var nearestLon = lonCell;
+        if (nearestLon < minLon) {
+            nearestLon = minLon;
+        }
+        if (nearestLon > maxLon) {
+            nearestLon = maxLon;
+        }
+        var dLat = latCell - nearestLat;
+        if (dLat < 0) {
+            dLat = -dLat;
+        }
+        var dLon = lonCell - nearestLon;
+        if (dLon < 0) {
+            dLon = -dLon;
+        }
+        var cellDistance = dLat;
+        if (dLon > cellDistance) {
+            cellDistance = dLon;
+        }
+        var cosLat = Math.cos(lat * Math.PI / 180.0);
+        if (cosLat < 0.0) {
+            cosLat = 0.0;
+        }
+        var cellMeters = cellDeg * 111000.0 * cosLat;
+        var searchRadius = maxDistance;
+        if (searchRadius == null) {
+            searchRadius = 50000.0;
+        }
+        if (cellDistance * cellMeters > searchRadius) {
+            return null;
+        }
+        var maxRing = Math.ceil(searchRadius / cellMeters).toNumber() + 1 + cellDistance;
+
+        var bestIndex = -1;
+        var bestDistance = 0.0;
+        for (var ring = 0; ring <= maxRing; ring++) {
+            for (var dx = -ring; dx <= ring; dx++) {
+                for (var dy = -ring; dy <= ring; dy++) {
+                    var adx = dx;
+                    if (adx < 0) {
+                        adx = -adx;
+                    }
+                    var ady = dy;
+                    if (ady < 0) {
+                        ady = -ady;
+                    }
+                    if (adx != ring && ady != ring) {
+                        continue;
+                    }
+                    var key = (latCell + dx) * 100000 + (lonCell + dy);
+                    var lo = 0;
+                    var hi = StationData.GRID_KEYS.size() - 1;
+                    var pos = -1;
+                    while (lo <= hi) {
+                        var mid = (lo + hi) >> 1;
+                        var k = StationData.GRID_KEYS[mid] as Number;
+                        if (k == key) {
+                            pos = mid;
+                            break;
+                        }
+                        if (k < key) {
+                            lo = mid + 1;
+                        } else {
+                            hi = mid - 1;
+                        }
+                    }
+                    if (pos < 0) {
+                        continue;
+                    }
+                    var start = StationData.GRID_STARTS[pos] as Number;
+                    var end = StationData.GRID_STARTS[pos + 1] as Number;
+                    for (var k = start; k < end; k++) {
+                        var idx = StationData.GRID_INDICES[k] as Number;
+                        var sLat = (StationData.LATS[idx] as Number) / 100000.0;
+                        var sLon = (StationData.LONS[idx] as Number) / 100000.0;
+                        var distance = Geo.distanceMeters(lat, lon, sLat, sLon);
+                        if (maxDistance != null && distance > maxDistance) {
+                            continue;
+                        }
+                        if (minDistance != null && distance < minDistance) {
+                            continue;
+                        }
+                        if (bestIndex < 0 || distance < bestDistance) {
+                            bestIndex = idx;
+                            bestDistance = distance;
+                        }
+                    }
+                }
+            }
+            if (bestIndex >= 0 && ring * cellMeters > bestDistance) {
+                break;
+            }
+        }
+        if (bestIndex < 0) {
+            return null;
+        }
+        return {
+            :index => bestIndex,
+            :id => StationData.IDS[bestIndex],
+            :name => StationData.NAMES[bestIndex],
+            :line => StationData.LINES[bestIndex],
+            :lat => StationData.LATS[bestIndex],
+            :lon => StationData.LONS[bestIndex],
+            :distance => bestDistance
+        };
     }
 
     function findKey(keys as Array, key as Number) as Number {

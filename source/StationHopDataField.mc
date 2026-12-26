@@ -5,6 +5,16 @@ import Toybox.Position;
 import Toybox.Time;
 import Toybox.WatchUi;
 
+// Module-level scratch values keep the compute() stack frame small enough
+// for the Data Field runtime.
+var _pos;
+var _coords;
+var _lat = 0.0;
+var _lon = 0.0;
+var _now = 0;
+var _nearest;
+var _rel;
+
 // Minimal Data Field prototype: shows the nearest station, a relative arrow,
 // and the straight-line distance while a standard Garmin activity records.
 class StationHopDataField extends WatchUi.DataField {
@@ -16,43 +26,106 @@ class StationHopDataField extends WatchUi.DataField {
     private var _direction as Number? = null;
     private var _hasFix as Boolean = false;
     private var _status as String = "GPS待機";
+    private var _lastSearch as Number = 0;
 
     function initialize() {
         DataField.initialize();
     }
 
-    function compute(info as Activity.Info) as Void {
+    function getLatLon() as Array? {
         var pos = Position.getInfo();
         if (pos == null || pos.position == null) {
+            return null;
+        }
+        return (pos.position as Position.Location).toDegrees();
+    }
+
+    function compute(info as Activity.Info) as Void {
+        var loc = info.currentLocation;
+        if (loc == null) {
             _hasFix = false;
             _status = "GPS待機";
             return;
         }
-        var coords = (pos.position as Position.Location).toDegrees();
-        var lat = coords[0] as Float;
-        var lon = coords[1] as Float;
-        if (_stationId == null) {
-            var nearest = StationSearch.nearest(lat, lon, 1, 5000.0, null);
-            if (nearest.size() == 0) {
+        var coords = (loc as Position.Location).toDegrees();
+        _lat = coords[0] as Float;
+        _lon = coords[1] as Float;
+        coords = null;
+        _now = Time.now().value();
+        if (_stationId == null || _now - _lastSearch >= 5) {
+            _lastSearch = _now;
+            StationSearchOne.queryLat = _lat;
+            StationSearchOne.queryLon = _lon;
+            StationSearchOne.queryMaxDistance = 5000.0;
+            StationSearchOne.queryMinDistance = null;
+            StationSearchOne.cellDeg = StationData.GRID_CELL_DEGREES;
+            StationSearchOne.latCell = Math.floor(_lat / StationSearchOne.cellDeg).toNumber();
+            StationSearchOne.lonCell = Math.floor(_lon / StationSearchOne.cellDeg).toNumber();
+            StationSearchOne.bestIndex = -1;
+            StationSearchOne.bestDistance = 0.0;
+            StationSearchOne.dx = -1;
+            while (StationSearchOne.dx <= 1) {
+                StationSearchOne.dy = -1;
+                while (StationSearchOne.dy <= 1) {
+                    StationSearchOne.key = (StationSearchOne.latCell + StationSearchOne.dx) * 100000 + (StationSearchOne.lonCell + StationSearchOne.dy);
+                    StationSearchOne.lo = 0;
+                    StationSearchOne.hi = StationData.GRID_KEYS.size() - 1;
+                    StationSearchOne.pos = -1;
+                    while (StationSearchOne.lo <= StationSearchOne.hi) {
+                        StationSearchOne.mid = (StationSearchOne.lo + StationSearchOne.hi) >> 1;
+                        StationSearchOne.midKey = StationData.GRID_KEYS[StationSearchOne.mid] as Number;
+                        if (StationSearchOne.midKey == StationSearchOne.key) {
+                            StationSearchOne.pos = StationSearchOne.mid;
+                            break;
+                        }
+                        if (StationSearchOne.midKey < StationSearchOne.key) {
+                            StationSearchOne.lo = StationSearchOne.mid + 1;
+                        } else {
+                            StationSearchOne.hi = StationSearchOne.mid - 1;
+                        }
+                    }
+                    if (StationSearchOne.pos >= 0) {
+                        StationSearchOne.start = StationData.GRID_STARTS[StationSearchOne.pos] as Number;
+                        StationSearchOne.end = StationData.GRID_STARTS[StationSearchOne.pos + 1] as Number;
+                        StationSearchOne.k = StationSearchOne.start;
+                        while (StationSearchOne.k < StationSearchOne.end) {
+                            StationSearchOne.idx = StationData.GRID_INDICES[StationSearchOne.k] as Number;
+                            StationSearchOne.sLat = (StationData.LATS[StationSearchOne.idx] as Number) / 100000.0;
+                            StationSearchOne.sLon = (StationData.LONS[StationSearchOne.idx] as Number) / 100000.0;
+                            StationSearchOne.distance = Geo.distanceMeters(_lat, _lon, StationSearchOne.sLat, StationSearchOne.sLon);
+                            if (StationSearchOne.distance <= 5000.0) {
+                                if (StationSearchOne.bestIndex < 0 || StationSearchOne.distance < StationSearchOne.bestDistance) {
+                                    StationSearchOne.bestIndex = StationSearchOne.idx;
+                                    StationSearchOne.bestDistance = StationSearchOne.distance;
+                                }
+                            }
+                            StationSearchOne.k++;
+                        }
+                    }
+                    StationSearchOne.dy++;
+                }
+                StationSearchOne.dx++;
+            }
+            if (StationSearchOne.bestIndex < 0) {
+                _stationId = null;
                 _hasFix = false;
                 _status = "範囲外";
                 return;
             }
-            var station = nearest[0] as Dictionary;
-            _stationId = station[:id] as Number;
-            _stationName = station[:name] as String;
-            _stationLat = station[:lat] as Float;
-            _stationLon = station[:lon] as Float;
+            _stationId = StationSearchOne.bestIndex;
+            _stationName = StationData.NAMES[StationSearchOne.bestIndex] as String;
+            _stationLat = (StationData.LATS[StationSearchOne.bestIndex] as Number) / 100000.0;
+            _stationLon = (StationData.LONS[StationSearchOne.bestIndex] as Number) / 100000.0;
         }
-        var rel = Nav.relativeDirection(pos, _stationLat, _stationLon, Time.now().value(), 10);
-        if (!(rel[:valid] as Boolean)) {
+        _rel = Nav.relativeDirection(_pos, _stationLat, _stationLon, Time.now().value(), 10);
+        if (!(_rel[:valid] as Boolean)) {
             _hasFix = false;
             _status = "GPS待機";
             return;
         }
         _hasFix = true;
-        _distance = rel[:distance] as Float;
-        _direction = rel[:direction] as Number;
+        _distance = _rel[:distance] as Float;
+        _direction = _rel[:direction] as Number;
     }
 
     function onUpdate(dc as Dc) as Void {

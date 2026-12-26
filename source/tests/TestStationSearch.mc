@@ -16,6 +16,20 @@ function testGeoDistance(logger as Test.Logger) as Boolean {
 }
 
 (:test)
+function testStationSearchOneNearest(logger as Test.Logger) as Boolean {
+    var lat = (StationData.LATS[0] as Number) / 100000.0;
+    var lon = (StationData.LONS[0] as Number) / 100000.0;
+    StationSearchOne.queryLat = lat;
+    StationSearchOne.queryLon = lon;
+    StationSearchOne.queryMaxDistance = 5000.0;
+    StationSearchOne.queryMinDistance = null;
+    var result = StationSearchOne.nearestOne();
+    Test.assert(result != null);
+    Test.assertEqual(result[:index], 0);
+    return true;
+}
+
+(:test)
 function testNearestTieBreak(logger as Test.Logger) as Boolean {
     var ids = [2, 1];
     var lats = [0, 0];
@@ -135,6 +149,18 @@ function testNearestSameNameDifferentStations(logger as Test.Logger) as Boolean 
     Test.assertEqual(result[1][:id], 2);
     Test.assertEqual(result[0][:name], "同名");
     Test.assertEqual(result[1][:name], "同名");
+    return true;
+}
+
+(:test)
+function testNearestOneRealData(logger as Test.Logger) as Boolean {
+    var result = StationSearch.nearestOne(35.681236, 139.767125, 5000.0, null);
+    Test.assert(result != null);
+    Test.assertEqual(result[:name], "東京");
+    Test.assert((result[:distance] as Float) < 100.0);
+
+    var none = StationSearch.nearestOne(0.0, 0.0, 1000.0, null);
+    Test.assert(none == null);
     return true;
 }
 
