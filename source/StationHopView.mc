@@ -8,11 +8,13 @@ import Toybox.WatchUi;
 
 class StationHopView extends WatchUi.View {
     private var _state as StationHopState;
+    private var _recorder as StationHopRecorder;
     private var _timer as Timer.Timer?;
 
-    function initialize(state as StationHopState) {
+    function initialize(state as StationHopState, recorder as StationHopRecorder) {
         View.initialize();
         _state = state;
+        _recorder = recorder;
     }
 
     function onShow() as Void {
@@ -71,6 +73,11 @@ class StationHopView extends WatchUi.View {
     private function drawCandidates(dc as Dc) as Void {
         var w = dc.getWidth();
         dc.drawText(w / 2, 10, Graphics.FONT_XTINY, "Station Hop", Graphics.TEXT_JUSTIFY_CENTER);
+        if (_recorder.isRecording()) {
+            dc.drawText(w - 60, 58, Graphics.FONT_XTINY, "REC", Graphics.TEXT_JUSTIFY_RIGHT);
+        } else if (_recorder.hasSession()) {
+            dc.drawText(w - 60, 58, Graphics.FONT_XTINY, "PAUSE", Graphics.TEXT_JUSTIFY_RIGHT);
+        }
         var modeLabel = "自由探索";
         if (_state.getMode().equals(StationHopMode.HOP)) {
             modeLabel = "駅めぐり";
@@ -243,18 +250,32 @@ class StationHopView extends WatchUi.View {
 
     private function drawModeMenu(dc as Dc) as Void {
         var w = dc.getWidth();
-        var items = ["自由探索", "駅めぐり 自動", "駅めぐり 確認", "駅めぐり 停止", "終了"];
+        var recordingLabel = "記録 開始";
+        if (_recorder.isRecording()) {
+            recordingLabel = "記録 一時停止";
+        } else if (_recorder.hasSession()) {
+            recordingLabel = "記録 再開";
+        }
+        var items = [
+            "自由探索",
+            "駅めぐり 自動",
+            "駅めぐり 確認",
+            "駅めぐり 停止",
+            recordingLabel,
+            "記録を保存して終了",
+            "記録を破棄して終了"
+        ];
         dc.drawText(w / 2, 30, Graphics.FONT_SMALL, "モード", Graphics.TEXT_JUSTIFY_CENTER);
         var selected = _state.getModeMenuIndex();
         for (var i = 0; i < items.size(); i++) {
-            var y = 70 + i * 40;
+            var y = 70 + i * 34;
             if (i == selected) {
-                dc.drawRectangle(40, y - 2, 310, 30);
+                dc.drawRectangle(40, y - 2, 310, 28);
                 dc.drawText(50, y, Graphics.FONT_XTINY, ">", Graphics.TEXT_JUSTIFY_LEFT);
             }
             dc.drawText(w / 2, y, Graphics.FONT_XTINY, items[i] as String, Graphics.TEXT_JUSTIFY_CENTER);
         }
-        dc.drawText(w / 2, 350, Graphics.FONT_XTINY, "UP/DOWN 選択 START", Graphics.TEXT_JUSTIFY_CENTER);
+        dc.drawText(w / 2, 320, Graphics.FONT_XTINY, "UP/DOWN START", Graphics.TEXT_JUSTIFY_CENTER);
     }
 
     private function drawArrow(dc as Dc, direction as Number) as Void {

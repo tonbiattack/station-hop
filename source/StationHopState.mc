@@ -10,6 +10,14 @@ module StationHopMode {
     const STOP = "stop";
 }
 
+module StationHopMenu {
+    const ACTION_MODE = 0;
+    const ACTION_EXIT_SAVE = 1;
+    const ACTION_EXIT_DISCARD = 2;
+    const ACTION_TOGGLE_RECORDING = 3;
+    const SIZE = 7;
+}
+
 class StationHopState {
     const MAX_CANDIDATE_DISTANCE_M = 50000.0;
     const NEXT_STATION_MAX_DISTANCE_M = 5000.0;
@@ -427,7 +435,7 @@ class StationHopState {
         if (!_modeMenuOpen) {
             return false;
         }
-        _modeMenuIndex = (_modeMenuIndex + delta + 5) % 5;
+        _modeMenuIndex = (_modeMenuIndex + delta + StationHopMenu.SIZE) % StationHopMenu.SIZE;
         return true;
     }
 
@@ -435,30 +443,37 @@ class StationHopState {
         return _modeMenuIndex;
     }
 
-    // Returns false when the "exit" entry was selected.
-    function selectModeMenu() as Boolean {
+    // Returns the selected menu action. Mode entries return ACTION_MODE;
+    // the recording and exit entries return their own action codes.
+    function selectModeMenu() as Number {
         if (!_modeMenuOpen) {
-            return false;
+            return StationHopMenu.ACTION_MODE;
         }
         var index = _modeMenuIndex;
         _modeMenuOpen = false;
         if (index == 0) {
             setMode(MODE_FREE, HOP_AUTO);
-            return true;
+            return StationHopMenu.ACTION_MODE;
         }
         if (index == 1) {
             setMode(MODE_HOP, HOP_AUTO);
-            return true;
+            return StationHopMenu.ACTION_MODE;
         }
         if (index == 2) {
             setMode(MODE_HOP, HOP_CONFIRM);
-            return true;
+            return StationHopMenu.ACTION_MODE;
         }
         if (index == 3) {
             setMode(MODE_HOP, HOP_STOP);
-            return true;
+            return StationHopMenu.ACTION_MODE;
         }
-        return false;
+        if (index == 4) {
+            return StationHopMenu.ACTION_TOGGLE_RECORDING;
+        }
+        if (index == 5) {
+            return StationHopMenu.ACTION_EXIT_SAVE;
+        }
+        return StationHopMenu.ACTION_EXIT_DISCARD;
     }
 
     function consumeArrivalEvent() as Boolean {

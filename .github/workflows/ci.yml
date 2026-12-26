@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  python-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run station pipeline tests
+        run: python -m unittest discover -s tests -v
+
+  connectiq:
+    # Requires a self-hosted Windows runner with the Connect IQ SDK installed
+    # and the repository secrets CONNECTIQ_SDK_HOME and CONNECTIQ_SIGNING_KEY
+    # (base64 of the DER developer key). Never commit the key.
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: [self-hosted, windows, connectiq]
+    env:
+      CONNECTIQ_SDK_HOME: ${{ secrets.CONNECTIQ_SDK_HOME }}
+      CONNECTIQ_SIGNING_KEY: ${{ secrets.CONNECTIQ_SIGNING_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check prerequisites
+        shell: pwsh
+        run: |
+          if (-not $env:CONNECTIQ_SDK_HOME) { Write-Error "CONNECTIQ_SDK_HOME secret is required"; exit 1 }
+          if (-not $env:CONNECTIQ_SIGNING_KEY) { Write-Error "CONNECTIQ_SIGNING_KEY secret is required"; exit 1 }
+      - name: Decode signing key
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force keys | Out-Null
+          [IO.File]::WriteAllBytes("keys/developer_key.der", [Convert]::FromBase64String($env:CONNECTIQ_SIGNING_KEY))
+      - name: Build
+        shell: pwsh
+        env:
+          CONNECTIQ_HOME: ${{ secrets.CONNECTIQ_SDK_HOME }}
+        run: ./scripts/build.ps1 -Device fr165m -Output bin/station-hop.prg
+      - name: Test
+        shell: pwsh
+        env:
+          CONNECTIQ_HOME: ${{ secrets.CONNECTIQ_SDK_HOME }}
+        run: ./scripts/test.ps1 -Device fr165m

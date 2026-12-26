@@ -6,11 +6,13 @@ import Toybox.WatchUi;
 class StationHopApp extends Application.AppBase {
     private var _state as StationHopState;
     private var _view as StationHopView;
+    private var _recorder as StationHopRecorder;
 
     function initialize() {
         AppBase.initialize();
         _state = new StationHopState();
-        _view = new StationHopView(_state);
+        _recorder = new StationHopRecorder();
+        _view = new StationHopView(_state, _recorder);
     }
 
     function onStart(state as Dictionary?) as Void {
@@ -19,6 +21,7 @@ class StationHopApp extends Application.AppBase {
 
     function onStop(state as Dictionary?) as Void {
         Position.enableLocationEvents(Position.LOCATION_DISABLE, method(:onPosition));
+        _recorder.save();
     }
 
     function onPosition(info as Position.Info) as Void {
@@ -26,6 +29,6 @@ class StationHopApp extends Application.AppBase {
     }
 
     function getInitialView() as [Views] or [Views, InputDelegates] {
-        return [_view, new StationHopDelegate(_state)];
+        return [_view, new StationHopDelegate(_state, _recorder)];
     }
 }
