@@ -2,7 +2,7 @@
 
 **Run freely. Follow the direction, not the route.**
 
-駅の方向と直線距離だけを表示する、Garmin向けオフライン探索ランニングアプリ（開発予定）。
+駅の方向と直線距離だけを表示する、Garmin向けオフライン探索ランニングアプリ（開発中）。
 
 ## 体験
 
@@ -15,10 +15,25 @@
 
 最初の対象は Forerunner 165 Music / Connect IQ (Monkey C)。駅データは利用条件を確認した公開データを加工し、端末メモリと配布条件に応じて収録する。
 
-現時点は仕様策定段階。実装・実機動作確認・ライセンス選定はこれから。
+現時点は Forerunner 165 Music 向けの Device App として、Connect IQ SDK でのビルド・単体テスト・シミュレーター検証を進めている段階。実機動作確認は未実施。
 
 - [MVP仕様書](docs/SPEC.md)
+- [開発環境・検証メモ](docs/DEV_ENV.md)
 - [開発エージェント向けルール](AGENTS.md)
 - [Issue一覧](https://github.com/tonbiattack/station-hop/issues)
+
+## ビルドとテスト
+
+```powershell
+./scripts/build.ps1 -Device fr165m -Output bin/station-hop.prg
+./scripts/test.ps1 -Device fr165m
+```
+
+署名鍵は `keys/` に置き、コミットしない。詳細は [docs/DEV_ENV.md](docs/DEV_ENV.md) を参照。
+
+## ライセンス
+
+- コード: [MIT](LICENSE)
+- 駅データ: 国土数値情報 N02 を利用条件に従って加工（CC BY 4.0）。詳細は `data/README.md` を参照。
 
 直線方向を示す探索補助であり、道路経路・安全な通行経路を保証するものではない。

@@ -1,0 +1,6 @@
+<resources>
+    <string id="AppName">Station Hop</string>
+    <string id="GpsWaiting">GPS待機</string>
+    <string id="GpsReady">GPS OK</string>
+    <string id="Recording">REC</string>
+</resources>
