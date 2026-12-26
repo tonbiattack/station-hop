@@ -114,6 +114,31 @@ function testRealDataLimit(logger as Test.Logger) as Boolean {
 }
 
 (:test)
+function testRealDataFarOutside(logger as Test.Logger) as Boolean {
+    var result = StationSearch.nearest(10.0, 10.0, 10, 50000.0);
+    Test.assertEqual(result.size(), 0);
+    var unlimited = StationSearch.nearest(10.0, 10.0, 10, null);
+    Test.assertEqual(unlimited.size(), 0);
+    return true;
+}
+
+(:test)
+function testNearestSameNameDifferentStations(logger as Test.Logger) as Boolean {
+    var ids = [1, 2];
+    var lats = [3568000, 3568000];
+    var lons = [13976700, 13977000];
+    var names = ["同名", "同名"];
+    var lines = ["A", "B"];
+    var result = StationSearch.nearestFromArrays(ids, lats, lons, names, lines, 35.68, 139.767, 10, null);
+    Test.assertEqual(result.size(), 2);
+    Test.assertEqual(result[0][:id], 1);
+    Test.assertEqual(result[1][:id], 2);
+    Test.assertEqual(result[0][:name], "同名");
+    Test.assertEqual(result[1][:name], "同名");
+    return true;
+}
+
+(:test)
 function testMemoryStats(logger as Test.Logger) as Boolean {
     var stats = System.getSystemStats();
     logger.debug(

@@ -4,11 +4,13 @@ import Toybox.Position;
 import Toybox.WatchUi;
 
 class StationHopApp extends Application.AppBase {
-    private var _view as ProbeView;
+    private var _state as StationHopState;
+    private var _view as StationHopView;
 
     function initialize() {
         AppBase.initialize();
-        _view = new ProbeView();
+        _state = new StationHopState();
+        _view = new StationHopView(_state);
     }
 
     function onStart(state as Dictionary?) as Void {
@@ -24,6 +26,6 @@ class StationHopApp extends Application.AppBase {
     }
 
     function getInitialView() as [Views] or [Views, InputDelegates] {
-        return [_view, new ProbeDelegate(_view)];
+        return [_view, new StationHopDelegate(_state)];
     }
 }

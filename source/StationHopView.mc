@@ -1,0 +1,206 @@
+import Toybox.Graphics;
+import Toybox.Lang;
+import Toybox.Position;
+import Toybox.Time;
+import Toybox.Timer;
+import Toybox.WatchUi;
+
+class StationHopView extends WatchUi.View {
+    private var _state as StationHopState;
+    private var _timer as Timer.Timer?;
+
+    function initialize(state as StationHopState) {
+        View.initialize();
+        _state = state;
+    }
+
+    function onShow() as Void {
+        if (_timer == null) {
+            _timer = new Timer.Timer();
+            _timer.start(method(:onTick), 1000, true);
+        }
+    }
+
+    function onHide() as Void {
+        if (_timer != null) {
+            _timer.stop();
+            _timer = null;
+        }
+    }
+
+    function onTick() as Void {
+        _state.update(Position.getInfo(), Time.now().value());
+        WatchUi.requestUpdate();
+    }
+
+    function setPosition(info as Position.Info) as Void {
+        _state.update(info, Time.now().value());
+        WatchUi.requestUpdate();
+    }
+
+    function onUpdate(dc as Dc) as Void {
+        dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_BLACK);
+        dc.clear();
+        dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+        if (_state.isNavigating()) {
+            drawNavigation(dc);
+        } else {
+            drawCandidates(dc);
+        }
+    }
+
+    private function drawCandidates(dc as Dc) as Void {
+        var w = dc.getWidth();
+        dc.drawText(w / 2, 24, Graphics.FONT_SMALL, "Station Hop", Graphics.TEXT_JUSTIFY_CENTER);
+        if (!_state.hasFix()) {
+            dc.drawText(w / 2, 60, Graphics.FONT_SMALL, "GPS待機", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(w / 2, 90, Graphics.FONT_XTINY, "位置情報を取得中", Graphics.TEXT_JUSTIFY_CENTER);
+            return;
+        }
+        var candidates = _state.getCandidates();
+        if (candidates.size() == 0) {
+            dc.drawText(w / 2, 60, Graphics.FONT_SMALL, "データ範囲外", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(w / 2, 90, Graphics.FONT_XTINY, "対応地域外です", Graphics.TEXT_JUSTIFY_CENTER);
+            return;
+        }
+        dc.drawText(w / 2, 60, Graphics.FONT_XTINY, "近くの駅", Graphics.TEXT_JUSTIFY_CENTER);
+        var selected = _state.getSelectedIndex();
+        var rowHeight = 24;
+        var startY = 78;
+        for (var i = 0; i < candidates.size(); i++) {
+            var y = startY + i * rowHeight;
+            var c = candidates[i] as Dictionary;
+            var rel = _state.getCandidateRelative(i);
+            var name = c[:name] as String;
+            var line = c[:line] as String;
+            if (hasDuplicateName(candidates, i) && line.length() > 0) {
+                name = name + " (" + line + ")";
+            }
+            var label = fitText(dc, name, Graphics.FONT_XTINY, 170);
+            if (i == selected) {
+                dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+                dc.drawRectangle(18, y - 2, 354, 22);
+                dc.drawText(26, y, Graphics.FONT_XTINY, ">", Graphics.TEXT_JUSTIFY_LEFT);
+            }
+            dc.drawText(40, y, Graphics.FONT_XTINY, label, Graphics.TEXT_JUSTIFY_LEFT);
+            var dir = "?";
+            var dist = "--";
+            if (rel != null) {
+                dir = directionLabel(rel[:direction] as Number?);
+                dist = Nav.formatDistance(rel[:distance] as Float);
+            }
+            dc.drawText(250, y, Graphics.FONT_XTINY, dir, Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(360, y, Graphics.FONT_XTINY, dist, Graphics.TEXT_JUSTIFY_RIGHT);
+        }
+        dc.drawText(w / 2, 325, Graphics.FONT_XTINY, "UP/DOWN 選択 START", Graphics.TEXT_JUSTIFY_CENTER);
+    }
+
+    private function drawNavigation(dc as Dc) as Void {
+        var w = dc.getWidth();
+        var target = _state.getTarget();
+        if (target == null) {
+            dc.drawText(w / 2, 150, Graphics.FONT_SMALL, "GPS待機", Graphics.TEXT_JUSTIFY_CENTER);
+            return;
+        }
+        var name = target[:name] as String;
+        var line = target[:line] as String;
+        dc.drawText(
+            w / 2,
+            30,
+            Graphics.FONT_SMALL,
+            fitText(dc, name, Graphics.FONT_SMALL, 300),
+            Graphics.TEXT_JUSTIFY_CENTER
+        );
+        if (line.length() > 0) {
+            dc.drawText(
+                w / 2,
+                60,
+                Graphics.FONT_XTINY,
+                fitText(dc, line, Graphics.FONT_XTINY, 300),
+                Graphics.TEXT_JUSTIFY_CENTER
+            );
+        }
+        if (!_state.hasFix()) {
+            dc.drawText(w / 2, 150, Graphics.FONT_MEDIUM, "GPS待機", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(w / 2, 200, Graphics.FONT_XTINY, "位置情報を取得中", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(w / 2, 350, Graphics.FONT_XTINY, "BACK 候補", Graphics.TEXT_JUSTIFY_CENTER);
+            return;
+        }
+        var rel = _state.getTargetRelative();
+        if (rel == null) {
+            dc.drawText(w / 2, 150, Graphics.FONT_SMALL, "GPS待機", Graphics.TEXT_JUSTIFY_CENTER);
+            return;
+        }
+        if (rel[:hasHeading] as Boolean) {
+            drawArrow(dc, rel[:direction] as Number);
+        } else {
+            dc.drawText(w / 2, 150, Graphics.FONT_SMALL, "方向取得中", Graphics.TEXT_JUSTIFY_CENTER);
+        }
+        var dist = Nav.formatDistance(rel[:distance] as Float);
+        dc.drawText(w / 2, 300, Graphics.FONT_MEDIUM, dist, Graphics.TEXT_JUSTIFY_CENTER);
+        dc.drawText(w / 2, 350, Graphics.FONT_XTINY, "BACK 候補", Graphics.TEXT_JUSTIFY_CENTER);
+    }
+
+    private function drawArrow(dc as Dc, direction as Number) as Void {
+        var cx = dc.getWidth() / 2;
+        var cy = 180;
+        var len = 60;
+        var head = 20;
+        dc.setPenWidth(6);
+        if (direction == Nav.DIRECTION_FRONT) {
+            dc.drawLine(cx, cy + len, cx, cy - len);
+            dc.drawLine(cx, cy - len, cx - head, cy - len + head);
+            dc.drawLine(cx, cy - len, cx + head, cy - len + head);
+        } else if (direction == Nav.DIRECTION_RIGHT) {
+            dc.drawLine(cx - len, cy, cx + len, cy);
+            dc.drawLine(cx + len, cy, cx + len - head, cy - head);
+            dc.drawLine(cx + len, cy, cx + len - head, cy + head);
+        } else if (direction == Nav.DIRECTION_BACK) {
+            dc.drawLine(cx, cy - len, cx, cy + len);
+            dc.drawLine(cx, cy + len, cx - head, cy + len - head);
+            dc.drawLine(cx, cy + len, cx + head, cy + len - head);
+        } else {
+            dc.drawLine(cx + len, cy, cx - len, cy);
+            dc.drawLine(cx - len, cy, cx - len + head, cy - head);
+            dc.drawLine(cx - len, cy, cx - len + head, cy + head);
+        }
+        dc.setPenWidth(1);
+    }
+
+    private function directionLabel(direction as Number?) as String {
+        if (direction == null) {
+            return "?";
+        }
+        if (direction == Nav.DIRECTION_FRONT) {
+            return "前";
+        }
+        if (direction == Nav.DIRECTION_RIGHT) {
+            return "右";
+        }
+        if (direction == Nav.DIRECTION_BACK) {
+            return "後";
+        }
+        return "左";
+    }
+
+    private function hasDuplicateName(candidates as Array, index as Number) as Boolean {
+        var name = (candidates[index] as Dictionary)[:name];
+        for (var i = 0; i < candidates.size(); i++) {
+            if (i != index && (candidates[i] as Dictionary)[:name] == name) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private function fitText(dc as Dc, text as String, font as Graphics.FontType, maxWidth as Number) as String {
+        if (dc.getTextWidthInPixels(text, font) <= maxWidth) {
+            return text;
+        }
+        var s = text;
+        while (s.length() > 1 && dc.getTextWidthInPixels(s + "...", font) > maxWidth) {
+            s = s.substring(0, s.length() - 1) as String;
+        }
+        return s + "...";
+    }
+}

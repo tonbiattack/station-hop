@@ -89,11 +89,13 @@ python -m unittest discover -s tests -v
 
 確認済み（2026-12-26, SDK 9.3.0, fr165m）:
 
-- `monkeyc` ビルド成功。ビルド統計: Code 1134 bytes / Data 686 bytes / Total 1820 bytes (0.23% of 786432)、PRG 100204 bytes（Issue #1 時点のプローブ）。
-- 単体テスト `testSmoke` PASS。
-- 駅データ生成（N02-24、首都圏・関西 3973 駅）と Python テスト 31 件 PASS。
-- Monkey C の距離計算・最寄り駅検索・メモリ計測テスト 11 件 PASS（`testSmoke`、`testGeoDistance`、`testNearest*`、`testRealData*`、`testMemoryStats`）。
-- Monkey C の方位・相対方向・距離表示・GPS 有効性テスト 11 件 PASS（`testBearing*`、`testSameCoordinate`、`testDateline`、`testRelative*`、`testDirectionBoundaries`、`testFormatDistance`、`testFixValidity`、`testIsValidFixNull`）。合計 22 件 PASS。
+- `monkeyc` ビルド成功。Issue #4 時点のビルド統計: Code 8037 bytes / Data 198874 bytes / Total 206911 bytes (26.31% of 786432)、PRG 317180 bytes。
+- Monkey C 単体テスト 41 件 PASS（`./scripts/test.ps1 -Device fr165m`）。Python テスト 31 件 PASS。
+- 自由探索モード: GPS待機 → 候補一覧（近隣10駅、駅名・相対方向・直線距離）→ UP/DOWN 選択 → START 決定 → ナビ画面（駅名・路線名・矢印・距離）→ BACK で候補へ戻る。
+- 候補再検索で選択中の駅IDが維持されること（単体テスト `testStateRefreshPreservesSelection`、シミュレーターで BACK 後に神泉が選択されたまま）。
+- GPS喪失（シミュレーターの GPS Quality を Not Available に変更）で「GPS待機」「位置情報を取得中」を表示し、候補を消すこと。
+- データ範囲外（Set Position で 10.0, 10.0 に変更）で「データ範囲外」「対応地域外です」を表示し、ウォッチドッグで落ちないこと。
+- 同名駅の識別（路線名併記）と長い駅名の切詰め。方向不明時は矢印を出さず「方向取得中」。
 - メモリ計測: 収録データ 164296 bytes (20.9%)、合成 100/500/1000/5000、全国 9033 駅 350208 bytes (44.5%)。すべてシミュレーター上。
 - `Position.getInfo()` のポーリングで緯度経度取得（35.658000, 139.701600）。
 - 物理ボタン UP/DOWN/START/BACK の入力。
@@ -110,6 +112,14 @@ python -m unittest discover -s tests -v
 - `ActivityRecording` の Garmin Connect 同期、標準ランとの記録差異。
 - コンパス / 停止時の方位、振動、実機の日本語フォント表示。
 - Data Field としての動作。
+
+### Issue #4 のシミュレーター確認メモ
+
+- 候補一覧のフッターは 390×390 の丸型で見切れないよう `UP/DOWN 選択 START` に短縮した。仕様の「START 決定」は候補選択後にナビ画面へ遷移することで満たす。
+- 候補一覧は 10 行、選択行を白枠で反転表示。同名駅は `駅名 (路線名)` 形式。
+- ナビ画面は駅名・路線名・矢印・距離・`BACK 候補` を表示。矢印は進行方向基準の相対方向。
+- シミュレーターの GPS Quality は FIT データ用の設定だが、`Position.Info.accuracy` にも影響し、Not Available で GPS待機になることを確認した。
+- 範囲外の位置ではグリッド索引の探索範囲を距離で打ち切り、総当たりへフォールバックしない（ウォッチドッグ対策）。
 
 ## ライセンス
 
