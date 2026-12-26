@@ -440,12 +440,160 @@ function testHopModeMenu(logger as Test.Logger) as Boolean {
     state.moveModeMenu(1);
     state.moveModeMenu(1);
     state.moveModeMenu(1);
+    Test.assertEqual(state.getModeMenuIndex(), 7);
+    Test.assertEqual(state.selectModeMenu(), StationHopMenu.ACTION_DISTANCE);
+    state.openModeMenu();
+    state.moveModeMenu(1);
+    state.moveModeMenu(1);
+    state.moveModeMenu(1);
+    state.moveModeMenu(1);
+    state.moveModeMenu(1);
     Test.assertEqual(state.getModeMenuIndex(), 0);
     Test.assertEqual(state.selectModeMenu(), StationHopMenu.ACTION_MODE);
     Test.assertEqual(state.getMode(), StationHopMode.FREE);
     state.openModeMenu();
     state.moveModeMenu(-1);
-    Test.assertEqual(state.getModeMenuIndex(), 6);
+    Test.assertEqual(state.getModeMenuIndex(), 7);
+    return true;
+}
+
+(:test)
+function testDistanceMenu(logger as Test.Logger) as Boolean {
+    var state = new StationHopState();
+    Test.assertEqual(state.getDistanceBand(), StationHopDistance.ALL);
+    state.openDistanceMenu();
+    Test.assert(state.isDistanceMenuOpen());
+    Test.assertEqual(state.getDistanceMenuIndex(), 0);
+    state.moveDistanceMenu(1);
+    Test.assertEqual(state.getDistanceMenuIndex(), 1);
+    Test.assert(state.selectDistanceMenu());
+    Test.assert(!state.isDistanceMenuOpen());
+    Test.assertEqual(state.getDistanceBand(), StationHopDistance.UNDER_1KM);
+    state.openDistanceMenu();
+    Test.assertEqual(state.getDistanceMenuIndex(), 1);
+    state.moveDistanceMenu(1);
+    state.selectDistanceMenu();
+    Test.assertEqual(state.getDistanceBand(), StationHopDistance.FROM_1_TO_3KM);
+    state.openDistanceMenu();
+    state.moveDistanceMenu(1);
+    state.selectDistanceMenu();
+    Test.assertEqual(state.getDistanceBand(), StationHopDistance.FROM_3_TO_5KM);
+    state.openDistanceMenu();
+    state.moveDistanceMenu(1);
+    state.selectDistanceMenu();
+    Test.assertEqual(state.getDistanceBand(), StationHopDistance.OVER_5KM);
+    state.openDistanceMenu();
+    state.moveDistanceMenu(1);
+    state.selectDistanceMenu();
+    Test.assertEqual(state.getDistanceBand(), StationHopDistance.ALL);
+    state.openDistanceMenu();
+    state.moveDistanceMenu(-1);
+    Test.assertEqual(state.getDistanceMenuIndex(), 4);
+    state.closeDistanceMenu();
+    Test.assert(!state.isDistanceMenuOpen());
+    return true;
+}
+
+(:test)
+function testDistanceBandBoundaries(logger as Test.Logger) as Boolean {
+    Test.assert(StationHopDistance.matches(0.0, StationHopDistance.UNDER_1KM));
+    Test.assert(StationHopDistance.matches(999.9, StationHopDistance.UNDER_1KM));
+    Test.assert(!StationHopDistance.matches(1000.0, StationHopDistance.UNDER_1KM));
+    Test.assert(StationHopDistance.matches(1000.0, StationHopDistance.FROM_1_TO_3KM));
+    Test.assert(StationHopDistance.matches(2999.9, StationHopDistance.FROM_1_TO_3KM));
+    Test.assert(!StationHopDistance.matches(3000.0, StationHopDistance.FROM_1_TO_3KM));
+    Test.assert(StationHopDistance.matches(3000.0, StationHopDistance.FROM_3_TO_5KM));
+    Test.assert(StationHopDistance.matches(4999.9, StationHopDistance.FROM_3_TO_5KM));
+    Test.assert(!StationHopDistance.matches(5000.0, StationHopDistance.FROM_3_TO_5KM));
+    Test.assert(StationHopDistance.matches(5000.0, StationHopDistance.OVER_5KM));
+    Test.assert(StationHopDistance.matches(50000.0, StationHopDistance.OVER_5KM));
+    Test.assert(StationHopDistance.matches(1234.0, StationHopDistance.ALL));
+    Test.assertEqual(StationHopDistance.minMeters(StationHopDistance.ALL), 0.0);
+    Test.assertEqual(StationHopDistance.minMeters(StationHopDistance.UNDER_1KM), 0.0);
+    Test.assertEqual(StationHopDistance.minMeters(StationHopDistance.FROM_1_TO_3KM), 1000.0);
+    Test.assertEqual(StationHopDistance.minMeters(StationHopDistance.FROM_3_TO_5KM), 3000.0);
+    Test.assertEqual(StationHopDistance.minMeters(StationHopDistance.OVER_5KM), 5000.0);
+    Test.assertEqual(StationHopDistance.maxMeters(StationHopDistance.UNDER_1KM), 1000.0);
+    Test.assertEqual(StationHopDistance.maxMeters(StationHopDistance.FROM_1_TO_3KM), 3000.0);
+    Test.assertEqual(StationHopDistance.maxMeters(StationHopDistance.FROM_3_TO_5KM), 5000.0);
+    Test.assert(StationHopDistance.maxMeters(StationHopDistance.OVER_5KM) == null);
+    Test.assert(StationHopDistance.maxMeters(StationHopDistance.ALL) == null);
+    return true;
+}
+
+(:test)
+function testDistanceBandFiltersCandidates(logger as Test.Logger) as Boolean {
+    var state = new StationHopState();
+    state.updateFix(35.681236, 139.767125, 0.0, true, 1000);
+    Test.assertEqual(state.getCandidates().size(), 10);
+    state.setDistanceBand(StationHopDistance.UNDER_1KM);
+    var under = state.getCandidates();
+    Test.assert(under.size() > 0);
+    for (var i = 0; i < under.size(); i++) {
+        Test.assert((under[i][:distance] as Float) < 1000.0);
+    }
+    state.setDistanceBand(StationHopDistance.FROM_1_TO_3KM);
+    var mid = state.getCandidates();
+    Test.assert(mid.size() > 0);
+    for (var j = 0; j < mid.size(); j++) {
+        var d = mid[j][:distance] as Float;
+        Test.assert(d >= 1000.0 && d < 3000.0);
+    }
+    state.setDistanceBand(StationHopDistance.OVER_5KM);
+    var far = state.getCandidates();
+    Test.assert(far.size() > 0);
+    for (var k = 0; k < far.size(); k++) {
+        Test.assert((far[k][:distance] as Float) >= 5000.0);
+    }
+    state.setMode(StationHopMode.HOP, StationHopMode.AUTO);
+    Test.assertEqual(state.getCandidates().size(), 0);
+    Test.assert(state.isBandEmpty());
+    Test.assert(!state.isOutOfRange());
+    state.setDistanceBand(StationHopDistance.ALL);
+    Test.assertEqual(state.getCandidates().size(), 10);
+    Test.assert(!state.isBandEmpty());
+    return true;
+}
+
+(:test)
+function testDistanceBandOutOfRange(logger as Test.Logger) as Boolean {
+    var state = new StationHopState();
+    state.updateFix(0.0, 0.0, 0.0, true, 1000);
+    Test.assertEqual(state.getCandidates().size(), 0);
+    Test.assert(state.isOutOfRange());
+    Test.assert(!state.isBandEmpty());
+    state.setDistanceBand(StationHopDistance.UNDER_1KM);
+    Test.assert(state.isOutOfRange());
+    Test.assert(!state.isBandEmpty());
+    return true;
+}
+
+(:test)
+function testDistanceBandHopFinished(logger as Test.Logger) as Boolean {
+    var state = new StationHopState();
+    state.updateFix(35.681236, 139.767125, 0.0, true, 1000);
+    state.setMode(StationHopMode.HOP, StationHopMode.AUTO);
+    state.setDistanceBand(StationHopDistance.OVER_5KM);
+    Test.assertEqual(state.getCandidates().size(), 0);
+    Test.assert(state.isHopFinished());
+    Test.assert(state.isBandEmpty());
+    Test.assert(!state.isOutOfRange());
+    return true;
+}
+
+(:test)
+function testDistanceBandKeepsTarget(logger as Test.Logger) as Boolean {
+    var state = new StationHopState();
+    state.updateFix(35.681236, 139.767125, 0.0, true, 1000);
+    state.setMode(StationHopMode.HOP, StationHopMode.AUTO);
+    Test.assert(state.selectCurrent());
+    var target = state.getTarget() as Dictionary;
+    var targetId = target[:id];
+    state.setDistanceBand(StationHopDistance.OVER_5KM);
+    Test.assert(state.isNavigating());
+    Test.assertEqual((state.getTarget() as Dictionary)[:id], targetId);
+    Test.assertEqual(state.getCandidates().size(), 0);
+    Test.assert(state.isBandEmpty());
     return true;
 }
 

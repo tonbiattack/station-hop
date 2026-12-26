@@ -13,6 +13,29 @@ class StationHopDelegate extends WatchUi.InputDelegate {
 
     function onKey(evt as KeyEvent) as Boolean {
         var key = evt.getKey();
+        if (_state.isDistanceMenuOpen()) {
+            if (key == WatchUi.KEY_UP) {
+                _state.moveDistanceMenu(-1);
+                WatchUi.requestUpdate();
+                return true;
+            }
+            if (key == WatchUi.KEY_DOWN) {
+                _state.moveDistanceMenu(1);
+                WatchUi.requestUpdate();
+                return true;
+            }
+            if (key == WatchUi.KEY_START || key == WatchUi.KEY_ENTER) {
+                _state.selectDistanceMenu();
+                WatchUi.requestUpdate();
+                return true;
+            }
+            if (key == WatchUi.KEY_ESC) {
+                _state.closeDistanceMenu();
+                WatchUi.requestUpdate();
+                return true;
+            }
+            return true;
+        }
         if (_state.isModeMenuOpen()) {
             if (key == WatchUi.KEY_UP) {
                 _state.moveModeMenu(-1);
@@ -39,6 +62,11 @@ class StationHopDelegate extends WatchUi.InputDelegate {
                 if (action == StationHopMenu.ACTION_EXIT_DISCARD) {
                     _recorder.discard();
                     WatchUi.popView(WatchUi.SLIDE_RIGHT);
+                    return true;
+                }
+                if (action == StationHopMenu.ACTION_DISTANCE) {
+                    _state.openDistanceMenu();
+                    WatchUi.requestUpdate();
                     return true;
                 }
                 WatchUi.requestUpdate();
@@ -84,7 +112,12 @@ class StationHopDelegate extends WatchUi.InputDelegate {
                 return true;
             }
             if (key == WatchUi.KEY_ESC) {
-                WatchUi.popView(WatchUi.SLIDE_RIGHT);
+                if (_state.isBandEmpty()) {
+                    _state.openModeMenu();
+                    WatchUi.requestUpdate();
+                } else {
+                    WatchUi.popView(WatchUi.SLIDE_RIGHT);
+                }
                 return true;
             }
             return false;

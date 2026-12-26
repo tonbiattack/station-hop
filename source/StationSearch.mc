@@ -15,8 +15,14 @@ module StationSearch {
     }
 
     // Nearest stations from the generated StationData arrays.
-    function nearest(lat as Float, lon as Float, limit as Number, maxDistance as Float?) as Array {
-        return _getImpl().nearest(lat, lon, limit, maxDistance);
+    function nearest(
+        lat as Float,
+        lon as Float,
+        limit as Number,
+        maxDistance as Float?,
+        minDistance as Float?
+    ) as Array {
+        return _getImpl().nearest(lat, lon, limit, maxDistance, minDistance);
     }
 
     // Same search with explicit arrays, used by unit tests and fixtures.
@@ -29,18 +35,42 @@ module StationSearch {
         lat as Float,
         lon as Float,
         limit as Number,
-        maxDistance as Float?
+        maxDistance as Float?,
+        minDistance as Float?
     ) as Array {
-        return _getImpl().nearestFromArrays(ids, lats, lons, names, lines, lat, lon, limit, maxDistance);
+        return _getImpl().nearestFromArrays(
+            ids,
+            lats,
+            lons,
+            names,
+            lines,
+            lat,
+            lon,
+            limit,
+            maxDistance,
+            minDistance
+        );
     }
 }
 
 class StationSearchImpl {
-    function nearest(lat as Float, lon as Float, limit as Number, maxDistance as Float?) as Array {
-        return nearestGrid(lat, lon, limit, maxDistance);
+    function nearest(
+        lat as Float,
+        lon as Float,
+        limit as Number,
+        maxDistance as Float?,
+        minDistance as Float?
+    ) as Array {
+        return nearestGrid(lat, lon, limit, maxDistance, minDistance);
     }
 
-    function nearestGrid(lat as Float, lon as Float, limit as Number, maxDistance as Float?) as Array {
+    function nearestGrid(
+        lat as Float,
+        lon as Float,
+        limit as Number,
+        maxDistance as Float?,
+        minDistance as Float?
+    ) as Array {
         var results = [];
         if (limit <= 0) {
             return results;
@@ -122,6 +152,9 @@ class StationSearchImpl {
                         if (maxDistance != null && distance > maxDistance) {
                             continue;
                         }
+                        if (minDistance != null && distance < minDistance) {
+                            continue;
+                        }
                         var candidate = {
                             :index => idx,
                             :id => StationData.IDS[idx],
@@ -190,7 +223,8 @@ class StationSearchImpl {
         lat as Float,
         lon as Float,
         limit as Number,
-        maxDistance as Float?
+        maxDistance as Float?,
+        minDistance as Float?
     ) as Array {
         var results = [];
         if (limit <= 0) {
@@ -198,6 +232,9 @@ class StationSearchImpl {
         }
         var count = ids.size();
         var keep = limit * 8;
+        if (minDistance != null) {
+            keep = count;
+        }
         var approx = [];
         var cosLat = Math.cos(lat * Math.PI / 180.0);
         for (var i = 0; i < count; i++) {
@@ -240,6 +277,9 @@ class StationSearchImpl {
             var sLon = (c[:lon] as Number) / 100000.0;
             var distance = Geo.distanceMeters(lat, lon, sLat, sLon);
             if (maxDistance != null && distance > maxDistance) {
+                continue;
+            }
+            if (minDistance != null && distance < minDistance) {
                 continue;
             }
             c[:distance] = distance;
