@@ -7,7 +7,7 @@
 ## 2. 対象・優先順位
 - P0: Garmin Forerunner 165 Music。Connect IQ SDK / Monkey C。165無印はビルド・実機確認後に対応表へ。
 - 第一候補は Device App: 物理ボタンで駅を選択できることを最優先し、独自アクティビティ記録の可否を調査する。
-- Garmin標準ラン画面との統合（Data Field）は別途検証。ボタン入力を直接受け取れる前提にしない。設定画面で指定・自動選定から始める。標準ラン記録との同等性を約束しない。Issue #7 で最小プロトタイプ（最寄り駅名・相対方向矢印・直線距離）を追加し、シミュレーターでの起動と `GPS待機` 表示までは確認したが、GPS fix 後の `compute()` で `Out Of Memory Error` になる。データフィールド割当て、標準ランのページループ内での表示、上/下スワイプでの標準ページ復帰、実機確認は未完了。標準ランニングとの共存とメモリ最適化は Issue #22 で追跡する。
+- Garmin標準ラン画面との統合（Data Field）は別途検証。ボタン入力を直接受け取れる前提にしない。設定画面で指定・自動選定から始める。標準ラン記録との同等性を約束しない。Issue #7 で最小プロトタイプ（最寄り駅名・相対方向矢印・直線距離）を追加し、シミュレーターでの起動と `GPS待機` 表示を確認した。`compute()` は `Activity.Info.currentLocation` を使い、シミュレーターでは `currentLocation` が null のため `GPS待機` のままになるが、`Out Of Memory Error` は再現しない。検索ロジックは単体テストで確認済み。データフィールド割当て、標準ランのページループ内での表示、上/下スワイプでの標準ページ復帰、実機確認は未完了。標準ランニングとの共存とメモリ最適化は Issue #22 で追跡する。
 - MVP: 首都圏・関西の限定データから開始して実機検証。配布許諾とメモリ制約を満たした後に全国へ拡張。
 - スマートフォンは初回インストールや任意設定のみ。ラン中は完全オフライン。
 
@@ -113,7 +113,7 @@
 
 - 標準ランのデータフィールド 1/2/3/4 分割に割り当て、駅名・相対方向矢印・直線距離が欠けないことを確認する。現時点はシミュレーターでの割当てが未完了のため、1/2/3/4 分割すべて未確認。
 - 標準ラン記録との共存、直接ボタン入力の制約、Device App との同時稼働・共有ストレージを前提にしない設計を確認する。Data Field は標準アクティビティのページループ内に表示され、上/下スワイプで標準ページに戻れる想定だが、実機では未確認。
-- Data Field の `compute()` は GPS fix 後に `StationSearchOne.nearestOne()` を呼び、シミュレーターで `Out Of Memory Error` になる（`source/StationSearchOne.mc:49` / `source/StationHopDataField.mc:52`）。データ量を減らしても再現したため、検索コードのメモリ使用量を削減する必要がある。標準ランニングとの共存とメモリ最適化は Issue #22 で追跡する。
+- Data Field の `compute()` は `Activity.Info.currentLocation` を使う。シミュレーターでは `currentLocation` が null のため `GPS待機` 表示になるが、`Position.getInfo()` の確保で起きていた `Out Of Memory Error` は再現しない。検索ロジックは単体テスト `testStationSearchOneNearest` で確認した。実機での `currentLocation` の挙動と標準ランニングとの共存は Issue #22 で追跡する。
 - 操作性・標準記録との共存を評価し、本採用/見送りを判断する。現時点は実機検証待ちのため保留。
 - 既存 Device App を壊さず独立に検証する。Data Field のビルドは `monkey-datafield.jungle` で Device App 用の画面・状態・記録コードを含めない。`monkey.jungle` は `base.sourcePath = source` にして、Device App / テストビルドに `data/StationDataFieldData.mc` が混ざらないようにする。
 

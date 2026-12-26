@@ -308,6 +308,7 @@ class DatasetTests(unittest.TestCase):
             text = path.read_text(encoding="utf-8")
         self.assertIn("module StationData {", text)
         self.assertIn("const COUNT = 10;", text)
+        self.assertIn("const GRID_CELL_DEGREES = 0.05;", text)
         self.assertIn("var LATS = [", text)
         self.assertIn("var LONS = [", text)
         self.assertIn("var NAMES = [", text)

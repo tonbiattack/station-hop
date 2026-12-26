@@ -192,10 +192,10 @@ Issue #1 に追加された「標準ランニングとの記録互換性」の�
 
 - Data Field 版は `manifest-datafield.xml` / `monkey-datafield.jungle` / `source/StationHopDataField.mc` / `source/StationHopDataFieldApp.mc` / `source/StationSearchOne.mc` / `data/StationDataFieldData.mc` で追加。`monkey-datafield.jungle` は `StationDataFieldData.mc` / `Geo.mc` / `StationSearchOne.mc` / `Nav.mc` / `StationHopDataFieldApp.mc` / `StationHopDataField.mc` のみをビルド対象にし、Device App 用の画面・状態・記録コードを含めない。`monkey.jungle` は `base.sourcePath = source` にして、Device App / テストビルドに `data/StationDataFieldData.mc` が混ざらないようにした。
 - Data Field のエントリポイントは `StationHopDataFieldApp`（`Application.AppBase`）で、`getInitialView()` が `StationHopDataField` を返す。manifest の entry を DataField の View クラスにすると `Unexpected Type Error / Failed to start CIQ Application` で起動に失敗するため、必ず AppBase を指定する。
-- ビルド結果: Code 3931 bytes / Data 153807 bytes / Total 157738 bytes / PRG 260220 bytes。Data Field の公式メモリ上限は `compiler.json` の `datafield` 262144 bytes (256 KB) で、157738 bytes は上限の約60.2%。シミュレーターの Data Field メモリ表示は 252.5 KB 上限だった。
-- シミュレーターで `monkeydo bin/station-hop-field.prg fr165m` を直接実行すると Data Field が起動し、`GPS待機` を表示するところまでは確認した。ただし GPS fix が入り `compute()` が `StationSearchOne.nearestOne()` を呼ぶと `Out Of Memory Error` でクラッシュする（`source/StationSearchOne.mc:49` / `source/StationHopDataField.mc:52`）。シミュレーターの実行時メモリは 241.8/252.5KB（フルデータ）および 249.0/252.5KB（関東のみの切り分け）で、データ量を減らしても再現した。原因は未特定で、実機での挙動も未確認。
+- ビルド結果: Code 4826 bytes / Data 140848 bytes / Total 145674 bytes / PRG 248748 bytes。Data Field の公式メモリ上限は `compiler.json` の `datafield` 262144 bytes (256 KB) で、145674 bytes は上限の約55.6%。シミュレーターの Data Field メモリ表示は 252.5 KB 上限だった。
+- シミュレーターで `monkeydo bin/station-hop-field.prg fr165m` を直接実行すると Data Field が起動し、`GPS待機` を表示するところまでは確認した。`compute()` は `Activity.Info.currentLocation` を使うように変更し、`Position.getInfo()` の確保で起きていた `Out Of Memory Error` は再現しなくなった。ただしシミュレーターでは `currentLocation` が null のため `GPS待機` のままになる。検索ロジックは単体テスト `testStationSearchOneNearest` で確認した。実機での `currentLocation` の挙動は未確認。
 - シミュレーターの `Simulation > Activity Select` でアクティビティを開始し、`Data Fields` メニューからデータフィールドを割り当てる検証は、メニュー操作の座標特定に時間がかかり未完了。1/2/3/4 分割レイアウトの欠け・視認性、標準ランのページループ内での表示、上/下スワイプで標準ページに戻れることは未確認。実機での Data Field 動作も未確認。
-- 単体テストは Device App 側の 80 件が PASS（`testNearestOneRealData` を追加）。Data Field 固有のテストは未追加。標準ランニングとの共存と Data Field のメモリ最適化は Issue #22 で追跡する。
+- 単体テストは 81 件が PASS（`testStationSearchOneNearest` を追加）。標準ランニングとの共存と Data Field のメモリ最適化は Issue #22 で追跡する。
 
 ### Issue #9 のシミュレーター確認メモ
 

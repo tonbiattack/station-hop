@@ -29,7 +29,7 @@
 - 訪問済み駅の永続化: 訪問済み駅IDを `Application.Storage` にカンマ区切りで保存し、起動時に読み込む。保存先キーは `visited_ids`、データ版キーは `visited_version`。データ版が変わった場合は履歴を破棄する。モードメニューの「未訪問のみ」で候補を未訪問駅に絞り、「履歴リセット」で保存済み履歴を消去できる。保存失敗時は「履歴を保存できません」と表示し、セッション内の訪問済み集合は維持する。
 - コレクション: モードメニューの「コレクション」で、訪問駅数・未訪問駅数・達成率と地域別（首都圏 / 関西）の訪問数を表示する。UP/DOWN で地域をスクロールし、BACK で候補一覧へ戻る。地域別の分母は `StationData.REGION_COUNTS` を使う。
 - アクティビティ記録: モードメニューの「記録 開始」で `ActivityRecording` セッションを開始し、一時停止/再開、保存して終了、破棄して終了を選べる。記録は Garmin Connect 同期を想定した FIT ファイル。画面更新は1秒、候補再検索は移動50mまたは15秒。記録の一時停止は `Session.stop()`、再開は `Session.start()` を使う（SDK に pause/resume はない）。シミュレーターのメモリ表示は約498KB（上限763.6KB表示）で、記録の有無による大きな差は見られなかった。実機計測が必要。
-- Data Field 版（Issue #7 / #22）: 標準ラン画面で使う最小プロトタイプ。最寄り駅名・相対方向矢印・直線距離を表示する。ビルドは `./scripts/build.ps1 -Device fr165m -Jungle monkey-datafield.jungle -Output bin/station-hop-field.prg`。シミュレーターでは Data Field の起動と `GPS待機` 表示までは確認したが、GPS fix 後の `compute()` で `Out Of Memory Error` になる。アクティビティへのデータフィールド割当て、標準ランのページループ内での表示、上/下スワイプでの標準ページ復帰は未確認。実機確認も未実施。標準ランニングとの共存とメモリ最適化は Issue #22 で追跡する。
+- Data Field 版（Issue #7 / #22）: 標準ラン画面で使う最小プロトタイプ。最寄り駅名・相対方向矢印・直線距離を表示する。ビルドは `./scripts/build.ps1 -Device fr165m -Jungle monkey-datafield.jungle -Output bin/station-hop-field.prg`。`compute()` は `Activity.Info.currentLocation` を使い、シミュレーターでは `currentLocation` が null のため `GPS待機` 表示になるが、`Out Of Memory Error` は再現しない。検索ロジックは単体テスト `testStationSearchOneNearest` で確認（81 件 PASS）。アクティビティへのデータフィールド割当て、標準ランのページループ内での表示、上/下スワイプでの標準ページ復帰は未確認。実機確認も未実施。標準ランニングとの共存とメモリ最適化は Issue #22 で追跡する。
 - Issue #1/#2 に追加された標準ラン記録比較・メモリ上限の公式確認・Data Field の 1/2/3/4 分割レイアウト検証は、実機未確認のため [docs/DEV_ENV.md](docs/DEV_ENV.md) に未確認として整理している。実機検証手順も同ファイルに記載。
 
 - [MVP仕様書](docs/SPEC.md)

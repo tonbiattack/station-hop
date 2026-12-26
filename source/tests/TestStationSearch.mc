@@ -16,6 +16,20 @@ function testGeoDistance(logger as Test.Logger) as Boolean {
 }
 
 (:test)
+function testStationSearchOneNearest(logger as Test.Logger) as Boolean {
+    var lat = (StationData.LATS[0] as Number) / 100000.0;
+    var lon = (StationData.LONS[0] as Number) / 100000.0;
+    StationSearchOne.queryLat = lat;
+    StationSearchOne.queryLon = lon;
+    StationSearchOne.queryMaxDistance = 5000.0;
+    StationSearchOne.queryMinDistance = null;
+    var result = StationSearchOne.nearestOne();
+    Test.assert(result != null);
+    Test.assertEqual(result[:index], 0);
+    return true;
+}
+
+(:test)
 function testNearestTieBreak(logger as Test.Logger) as Boolean {
     var ids = [2, 1];
     var lats = [0, 0];

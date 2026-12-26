@@ -543,18 +543,24 @@ module StationData {{
     path.write_text(content, encoding="utf-8")
 
 
-def write_monkeyc_field(dataset: Dict[str, Any], path: Path) -> None:
+def write_monkeyc_field(
+    dataset: Dict[str, Any],
+    path: Path,
+    cell_degrees: float = 0.05,
+) -> None:
     """Write the smaller data module used by the memory-limited Data Field.
 
     The Data Field only needs station names, coordinates and the grid index.
     IDs, line names and region metadata are omitted to stay inside the
-    Forerunner 165 Music Data Field memory limit.
+    Forerunner 165 Music Data Field memory limit. The Data Field uses a
+    coarser grid than the Device App so the on-device scan allocates fewer
+    boxed numbers while it searches.
     """
     stations = dataset["stations"]
     lats = ", ".join(str(s["lat"]) for s in stations)
     lons = ", ".join(str(s["lon"]) for s in stations)
     names = ", ".join(f'"{_mc_escape(s["name"])}"' for s in stations)
-    grid = build_grid(stations)
+    grid = build_grid(stations, cell_degrees)
     grid_keys = ", ".join(str(k) for k in grid["keys"])
     grid_starts = ", ".join(str(s) for s in grid["starts"])
     grid_indices = ", ".join(str(i) for i in grid["indices"])
