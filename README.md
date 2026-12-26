@@ -17,7 +17,7 @@
 
 現時点は Forerunner 165 Music 向けの Device App として、Connect IQ SDK でのビルド・単体テスト・シミュレーター検証を進めている段階。実機動作確認は未実施。
 
-## 現在の実装（Issue #11 まで）
+## 現在の実装（Issue #1〜#11、#7 はプロトタイプ）
 
 - 自由探索モード: GPS待機 → 近隣10駅の候補一覧 → UP/DOWN で選択 → START で決定 → ナビ画面（駅名・相対方向矢印・直線距離）→ BACK で候補へ戻る。
 - 候補は移動50mまたは15秒経過で再検索し、選択中の駅IDを維持する。決定後は目的駅IDを固定する。
@@ -30,6 +30,7 @@
 - コレクション: モードメニューの「コレクション」で、訪問駅数・未訪問駅数・達成率と地域別（首都圏 / 関西）の訪問数を表示する。UP/DOWN で地域をスクロールし、BACK で候補一覧へ戻る。地域別の分母は `StationData.REGION_COUNTS` を使う。
 - アクティビティ記録: モードメニューの「記録 開始」で `ActivityRecording` セッションを開始し、一時停止/再開、保存して終了、破棄して終了を選べる。記録は Garmin Connect 同期を想定した FIT ファイル。画面更新は1秒、候補再検索は移動50mまたは15秒。記録の一時停止は `Session.stop()`、再開は `Session.start()` を使う（SDK に pause/resume はない）。シミュレーターのメモリ表示は約498KB（上限763.6KB表示）で、記録の有無による大きな差は見られなかった。実機計測が必要。
 - Data Field 版（Issue #7）: 標準ラン画面で使う最小プロトタイプ。最寄り駅名・相対方向矢印・直線距離を表示する。ビルドは `./scripts/build.ps1 -Device fr165m -Jungle monkey-datafield.jungle -Output bin/station-hop-field.prg`。シミュレーターでは Data Field の直接起動がクラッシュし、アクティビティへのデータフィールド割当てによる動作確認は未完了。実機確認も未実施。
+- Issue #1/#2 に追加された標準ラン記録比較・メモリ上限の公式確認・Data Field の 1/2/3/4 分割レイアウト検証は、実機未確認のため [docs/DEV_ENV.md](docs/DEV_ENV.md) に未確認として整理している。実機検証手順も同ファイルに記載。
 
 - [MVP仕様書](docs/SPEC.md)
 - [開発環境・検証メモ](docs/DEV_ENV.md)
@@ -66,7 +67,7 @@ MVP は Connect IQ Store 未公開の開発ビルドです。Forerunner 165 Musi
 - 表示するのは駅の方向と直線距離であり、道路経路・通行可能経路・安全な経路を保証しない。実際に通れる道は利用者が判断する。
 - 駅データは首都圏・関西の 3973 駅。範囲外では「データ範囲外」と表示する。
 - 訪問済み駅は端末の `Application.Storage` に保存され、アプリ再起動後も保持される。データ版が変わると履歴は破棄される。記録の保存先は Garmin Connect の FIT 同期を想定しているが、実機での同期は未検証。
-- 実機 Forerunner 165 Music での動作・電池消費・Garmin Connect 同期は未検証。シミュレーター結果は [docs/DEV_ENV.md](docs/DEV_ENV.md) に記載する。
+- 実機 Forerunner 165 Music での動作・電池消費・Garmin Connect 同期は未検証。標準ランとの記録指標比較と Data Field の分割レイアウト検証も未確認。シミュレーター結果と実機検証手順は [docs/DEV_ENV.md](docs/DEV_ENV.md) に記載する。
 
 ## 駅データ
 

@@ -6,7 +6,18 @@
 
 - **Device App (`watch-app`) を採用**。物理ボタン (UP/DOWN/START/BACK) を直接扱え、独自の `ActivityRecording` を開始・保存・破棄できることをシミュレーターで確認した。
 - Data Field は標準ラン画面との統合候補だが、ボタン入力を直接受け取れる前提にできないため MVP では採用しない。Issue #7 で最小プロトタイプを追加し、別途検証する。
-- メモリ上限は `fr165m` で **786432 bytes (768 KB)**。`monkeyc --build-stats 0` で確認できる。
+- メモリ上限は SDK のデバイス定義 `%APPDATA%\Garmin\ConnectIQ\Devices\fr165m\compiler.json` の `appTypes[].memoryLimit` で確認できる。`fr165m` の値は次のとおり（公式 SDK 同梱のデバイス定義）。
+
+| アプリ種別 | memoryLimit (bytes) | KB |
+| --- | ---: | ---: |
+| watchApp (Device App) | 786432 | 768 |
+| datafield (Data Field) | 262144 | 256 |
+| watchFace | 131072 | 128 |
+| background | 65536 | 64 |
+| glance | 65536 | 64 |
+| audioContentProvider | 524288 | 512 |
+
+- `monkeyc --build-stats 0` の `Data` は**データ格納サイズ**、シミュレーターのメモリ表示は**実行時RAM**であり、同じものではない。実機の実行時RAMは未計測。
 
 ## ビルド
 
@@ -62,7 +73,7 @@ python -m unittest discover -s tests -v
 
 ### メモリ計測結果（fr165m シミュレーター）
 
-| データ | 駅数 | usedMemory (bytes) | 上限 786432 比 |
+| データ | 駅数 | ビルド統計 Data (bytes) | watchApp 上限 786432 比 |
 | --- | ---: | ---: | ---: |
 | 収録データ（首都圏・関西） | 3973 | 164296 | 20.9% |
 | 合成 100 | 100 | 16648 | 2.1% |
@@ -71,7 +82,47 @@ python -m unittest discover -s tests -v
 | 合成 5000 | 5000 | 221552 | 28.2% |
 | 全国 N02（計測のみ） | 9033 | 350208 | 44.5% |
 
-シミュレーターの結果であり、実機のメモリ・起動時間・検索時間・電池消費は未検証。
+この表はビルド統計の `Data`（静的データ格納サイズ）であり、実行時RAMではない。シミュレーターの実行時メモリ表示は Device App で約498KB（上限763.6KB表示）、Data Field で252.5KB（上限表示）だった。実機の実行時RAM・起動時間・検索時間・電池消費は未検証。
+
+## 標準ラン vs Device App 記録指標（Issue #1 追加検証、実機未確認）
+
+Issue #1 に追加された「標準ランニングとの記録互換性」の検証は、実機 Forerunner 165 Music が必要なため未実施。以下は現時点の整理で、実機結果ではない。Connect IQ の `ActivityRecording` で記録できる範囲は SDK/API に依存し、標準ランの VO2max・トレーニング効果・リカバリータイム等をアプリから取得・記録する手段は今回確認していない。
+
+| 指標 | 公式根拠（SDK/API） | 実機結果（標準ラン vs Device App） | 判定 |
+| --- | --- | --- | --- |
+| GPS軌跡 | `ActivityRecording` の FIT 記録 | 未実施 | 未確認 |
+| 距離 | 同上 | 未実施 | 未確認 |
+| ペース | 同上 | 未実施 | 未確認 |
+| 心拍 | センサー利用時の FIT 記録。Connect IQ API からの取得可否は未確認 | 未実施 | 未確認 |
+| ケイデンス | 同上 | 未実施 | 未確認 |
+| 経過時間 | `ActivityRecording` の FIT 記録 | 未実施 | 未確認 |
+| 自動/手動ラップ | 標準ラン側の機能。Device App にラップ操作は未実装 | 未実施 | 未確認 |
+| Garmin Connect 同期 | FIT 保存はシミュレーターで成功。実機同期は未確認 | 未実施 | 未確認 |
+| VO2max | 標準ラン側の指標。Connect IQ API での取得・記録は未確認 | 未実施 | 未確認 |
+| トレーニング効果 | 同上 | 未実施 | 未確認 |
+| リカバリータイム | 同上 | 未実施 | 未確認 |
+
+判定は「同等 / 差異あり / 非対応 / 未確認」のいずれか。実機で短時間の比較を行い、更新されない指標は測定成立条件（時間・強度・センサー）も記録する。Device App で重要な運動記録が維持できない場合は、#7 の Data Field 方式と比較して MVP 方針を決める。
+
+## Data Field レイアウト・採用判断（Issue #7）
+
+| レイアウト | 状態 | 備考 |
+| --- | --- | --- |
+| 1分割 | 未確認 | シミュレーターでデータフィールド割当て未完了 |
+| 2分割 | 未確認 | 同上 |
+| 3分割 | 未確認 | 同上 |
+| 4分割 | 未確認 | 同上 |
+
+プロトタイプは `dc.getWidth()` / `dc.getHeight()` と `FONT_XTINY` で描画し、1/2/3/4分割での欠け・視認性は未確認。標準ラン記録との共存、直接ボタン入力の制約、Device App との同時稼働・共有ストレージを前提にしない設計は Issue #7 のとおり。採用/見送りは実機検証後に判断する（現時点は保留）。
+
+## 実機検証手順（Issue #1/#2/#6/#7 追加分）
+
+1. Forerunner 165 Music に `bin/station-hop.prg` と `bin/station-hop-field.prg` をインストールする。
+2. 標準ランを GPS・心拍・ケイデンスありで10分以上実施し、保存して Garmin Connect に同期する。FIT/TCX をエクスポートし、GPS軌跡・距離・ペース・心拍・ケイデンス・経過時間・ラップ・VO2max・トレーニング効果・リカバリータイムを記録する。
+3. 同じ条件で Device App の記録を開始し、10分以上実施して保存・同期する。同じ指標を記録し、表の判定を埋める。
+4. 指標が更新されない場合は、実施時間・強度・センサー・GPS精度を記録し、「非対応」と断定せず「未確認」とする。
+5. Data Field を標準ランのデータフィールド 1/2/3/4 に割り当て、各レイアウトで駅名・矢印・距離が欠けないか、標準ランの記録が継続するかを確認する。
+6. 30分以上の連続動作、電池消費、実機メモリ、Garmin Connect 同期を記録する。結果はこのファイルの表に追記する。
 
 ## シミュレーター操作メモ
 
@@ -118,9 +169,9 @@ python -m unittest discover -s tests -v
 - `Position.enableLocationEvents` のコールバック（シミュレーターでは呼ばれなかったため、実装はポーリングを採用）。
 - 実機 GPS の精度・更新間隔・電池消費。
 - 実機での到着判定（75m/連続3回/10秒クールダウン）と振動、自動切替の体感。
-- `ActivityRecording` の Garmin Connect 同期、標準ランとの記録差異。
+- `ActivityRecording` の Garmin Connect 同期、標準ランとの記録差異（Issue #1 追加検証の指標比較表を含む）。
 - コンパス / 停止時の方位、振動、実機の日本語フォント表示。
-- Data Field としての動作（Issue #7 のプロトタイプ含む）。
+- Data Field としての動作（Issue #7 のプロトタイプ含む）と 1/2/3/4 分割レイアウト。
 
 ### Issue #10 のシミュレーター確認メモ
 
@@ -140,9 +191,9 @@ python -m unittest discover -s tests -v
 ### Issue #7 のシミュレーター確認メモ
 
 - Data Field 版は `manifest-datafield.xml` / `monkey-datafield.jungle` / `source/StationHopDataField.mc` で追加。`monkey-datafield.jungle` は `StationData.mc` / `Geo.mc` / `StationSearch.mc` / `Nav.mc` / `StationHopDataField.mc` のみをビルド対象にし、Device App 用の画面・状態・記録コードを含めない。
-- ビルド結果: Code 5125 bytes / Data 218103 bytes / Total 223228 bytes / PRG 327548 bytes。`--build-stats` は Device App の上限 786432 bytes を表示するが、シミュレーターの Data Field メモリ表示は 252.5 KB 上限で、223228 bytes は上限内（約86%）。
+- ビルド結果: Code 5125 bytes / Data 218103 bytes / Total 223228 bytes / PRG 327548 bytes。Data Field の公式メモリ上限は `compiler.json` の `datafield` 262144 bytes (256 KB) で、223228 bytes は上限の約85.2%。シミュレーターの Data Field メモリ表示は 252.5 KB 上限だった。
 - シミュレーターで `monkeydo bin/station-hop-field.prg fr165m` を直接実行すると `Unexpected Type Error / Failed to start CIQ Application` でクラッシュする。最小の Data Field（`Hello` 表示のみ）でも同じため、Data Field を単体アプリとして直接起動する手順の問題と判断した。
-- シミュレーターの `Simulation > Activity Select` でアクティビティを開始し、`Data Fields` メニューからデータフィールドを割り当てる検証は、メニュー操作の座標特定に時間がかかり未完了。実機での Data Field 動作も未確認。
+- シミュレーターの `Simulation > Activity Select` でアクティビティを開始し、`Data Fields` メニューからデータフィールドを割り当てる検証は、メニュー操作の座標特定に時間がかかり未完了。1/2/3/4 分割レイアウトの欠け・視認性も未確認。実機での Data Field 動作も未確認。
 - 単体テストは Device App 側の 79 件が PASS。Data Field 固有のテストは未追加。
 
 ### Issue #9 のシミュレーター確認メモ
