@@ -93,6 +93,7 @@ python -m unittest discover -s tests -v
 - 単体テスト `testSmoke` PASS。
 - 駅データ生成（N02-24、首都圏・関西 3973 駅）と Python テスト 31 件 PASS。
 - Monkey C の距離計算・最寄り駅検索・メモリ計測テスト 11 件 PASS（`testSmoke`、`testGeoDistance`、`testNearest*`、`testRealData*`、`testMemoryStats`）。
+- Monkey C の方位・相対方向・距離表示・GPS 有効性テスト 11 件 PASS（`testBearing*`、`testSameCoordinate`、`testDateline`、`testRelative*`、`testDirectionBoundaries`、`testFormatDistance`、`testFixValidity`、`testIsValidFixNull`）。合計 22 件 PASS。
 - メモリ計測: 収録データ 164296 bytes (20.9%)、合成 100/500/1000/5000、全国 9033 駅 350208 bytes (44.5%)。すべてシミュレーター上。
 - `Position.getInfo()` のポーリングで緯度経度取得（35.658000, 139.701600）。
 - 物理ボタン UP/DOWN/START/BACK の入力。
