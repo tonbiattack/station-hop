@@ -139,6 +139,18 @@ function testNearestSameNameDifferentStations(logger as Test.Logger) as Boolean 
 }
 
 (:test)
+function testNearestOneRealData(logger as Test.Logger) as Boolean {
+    var result = StationSearch.nearestOne(35.681236, 139.767125, 5000.0, null);
+    Test.assert(result != null);
+    Test.assertEqual(result[:name], "東京");
+    Test.assert((result[:distance] as Float) < 100.0);
+
+    var none = StationSearch.nearestOne(0.0, 0.0, 1000.0, null);
+    Test.assert(none == null);
+    return true;
+}
+
+(:test)
 function testMemoryStats(logger as Test.Logger) as Boolean {
     var stats = System.getSystemStats();
     logger.debug(

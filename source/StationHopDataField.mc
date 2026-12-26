@@ -5,6 +5,16 @@ import Toybox.Position;
 import Toybox.Time;
 import Toybox.WatchUi;
 
+// Module-level scratch values keep the compute() stack frame small enough
+// for the Data Field runtime.
+var _pos;
+var _coords;
+var _lat = 0.0;
+var _lon = 0.0;
+var _now = 0;
+var _nearest;
+var _rel;
+
 // Minimal Data Field prototype: shows the nearest station, a relative arrow,
 // and the straight-line distance while a standard Garmin activity records.
 class StationHopDataField extends WatchUi.DataField {
@@ -16,43 +26,50 @@ class StationHopDataField extends WatchUi.DataField {
     private var _direction as Number? = null;
     private var _hasFix as Boolean = false;
     private var _status as String = "GPS待機";
+    private var _lastSearch as Number = 0;
 
     function initialize() {
         DataField.initialize();
     }
 
     function compute(info as Activity.Info) as Void {
-        var pos = Position.getInfo();
-        if (pos == null || pos.position == null) {
+        _pos = Position.getInfo();
+        if (_pos == null || _pos.position == null) {
             _hasFix = false;
             _status = "GPS待機";
             return;
         }
-        var coords = (pos.position as Position.Location).toDegrees();
-        var lat = coords[0] as Float;
-        var lon = coords[1] as Float;
-        if (_stationId == null) {
-            var nearest = StationSearch.nearest(lat, lon, 1, 5000.0, null);
-            if (nearest.size() == 0) {
+        _coords = (_pos.position as Position.Location).toDegrees();
+        _lat = _coords[0] as Float;
+        _lon = _coords[1] as Float;
+        _now = Time.now().value();
+        if (_stationId == null || _now - _lastSearch >= 5) {
+            _lastSearch = _now;
+            StationSearchOne.queryLat = _lat;
+            StationSearchOne.queryLon = _lon;
+            StationSearchOne.queryMaxDistance = 5000.0;
+            StationSearchOne.queryMinDistance = null;
+            _nearest = StationSearchOne.nearestOne();
+            if (_nearest == null) {
+                _stationId = null;
                 _hasFix = false;
                 _status = "範囲外";
                 return;
             }
-            var station = nearest[0] as Dictionary;
-            _stationId = station[:id] as Number;
-            _stationName = station[:name] as String;
-            _stationLat = station[:lat] as Float;
-            _stationLon = station[:lon] as Float;
+            _stationId = _nearest[:index] as Number;
+            _stationName = _nearest[:name] as String;
+            _stationLat = _nearest[:lat] as Float;
+            _stationLon = _nearest[:lon] as Float;
         }
-        var rel = Nav.relativeDirection(pos, _stationLat, _stationLon, Time.now().value(), 10);
-        if (!(rel[:valid] as Boolean)) {
+        _rel = Nav.relativeDirection(_pos, _stationLat, _stationLon, Time.now().value(), 10);
+        if (!(_rel[:valid] as Boolean)) {
             _hasFix = false;
             _status = "GPS待機";
             return;
         }
         _hasFix = true;
-        _distance = rel[:distance] as Float;
-        _direction = rel[:direction] as Number;
+        _distance = _rel[:distance] as Float;
+        _direction = _rel[:direction] as Number;
     }
 
     function onUpdate(dc as Dc) as Void {

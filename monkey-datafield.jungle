@@ -1,2 +1,2 @@
 project.manifest = manifest-datafield.xml
-base.sourcePath = source/StationData.mc;source/Geo.mc;source/StationSearch.mc;source/Nav.mc;source/StationHopDataField.mc
+base.sourcePath = data/StationDataFieldData.mc;source/Geo.mc;source/StationSearchOne.mc;source/Nav.mc;source/StationHopDataFieldApp.mc;source/StationHopDataField.mc
