@@ -1,9 +1,13 @@
 import Toybox.Lang;
 import Toybox.Test;
 
+function newState() as StationHopState {
+    return new StationHopState(new StationHopHistory(false, false));
+}
+
 (:test)
 function testStateInitial(logger as Test.Logger) as Boolean {
-    var state = new StationHopState();
+    var state = newState();
     Test.assert(!state.hasFix());
     Test.assertEqual(state.getReason(), "no_fix");
     Test.assertEqual(state.getCandidates().size(), 0);
@@ -14,7 +18,7 @@ function testStateInitial(logger as Test.Logger) as Boolean {
 
 (:test)
 function testStateLoadsTokyo(logger as Test.Logger) as Boolean {
-    var state = new StationHopState();
+    var state = newState();
     state.updateFix(35.681236, 139.767125, 0.0, true, 1000);
     Test.assert(state.hasFix());
     Test.assertEqual(state.getReason(), "ok");
@@ -30,7 +34,7 @@ function testStateLoadsTokyo(logger as Test.Logger) as Boolean {
 
 (:test)
 function testStateSelectionWrap(logger as Test.Logger) as Boolean {
-    var state = new StationHopState();
+    var state = newState();
     state.updateFix(35.681236, 139.767125, 0.0, true, 1000);
     Test.assert(state.moveSelection(-1));
     Test.assertEqual(state.getSelectedIndex(), 9);
@@ -41,7 +45,7 @@ function testStateSelectionWrap(logger as Test.Logger) as Boolean {
 
 (:test)
 function testStateSelectAndBack(logger as Test.Logger) as Boolean {
-    var state = new StationHopState();
+    var state = newState();
     state.updateFix(35.681236, 139.767125, 0.0, true, 1000);
     state.moveSelection(2);
     var id = (state.getCandidates()[2] as Dictionary)[:id];
@@ -58,7 +62,7 @@ function testStateSelectAndBack(logger as Test.Logger) as Boolean {
 
 (:test)
 function testStateRefreshPreservesSelection(logger as Test.Logger) as Boolean {
-    var state = new StationHopState();
+    var state = newState();
     state.updateFix(35.681236, 139.767125, 0.0, true, 1000);
     var id = (state.getCandidates()[0] as Dictionary)[:id];
     state.updateFix(35.681236 + 0.0006, 139.767125, 0.0, true, 1005);
@@ -69,7 +73,7 @@ function testStateRefreshPreservesSelection(logger as Test.Logger) as Boolean {
 
 (:test)
 function testStateNoRefreshWithinThreshold(logger as Test.Logger) as Boolean {
-    var state = new StationHopState();
+    var state = newState();
     state.updateFix(35.681236, 139.767125, 0.0, true, 1000);
     var last = state.getLastSearchAt();
     state.updateFix(35.681236, 139.767125, 0.0, true, 1010);
@@ -79,7 +83,7 @@ function testStateNoRefreshWithinThreshold(logger as Test.Logger) as Boolean {
 
 (:test)
 function testStateRefreshByTime(logger as Test.Logger) as Boolean {
-    var state = new StationHopState();
+    var state = newState();
     state.updateFix(35.681236, 139.767125, 0.0, true, 1000);
     state.updateFix(35.681236, 139.767125, 0.0, true, 1016);
     Test.assertEqual(state.getLastSearchAt(), 1016);
@@ -88,7 +92,7 @@ function testStateRefreshByTime(logger as Test.Logger) as Boolean {
 
 (:test)
 function testStateRefreshByDistance(logger as Test.Logger) as Boolean {
-    var state = new StationHopState();
+    var state = newState();
     state.updateFix(35.681236, 139.767125, 0.0, true, 1000);
     state.updateFix(35.681236 + 0.0006, 139.767125, 0.0, true, 1005);
     Test.assertEqual(state.getLastSearchAt(), 1005);
@@ -97,7 +101,7 @@ function testStateRefreshByDistance(logger as Test.Logger) as Boolean {
 
 (:test)
 function testStateInvalidFixClearsCandidates(logger as Test.Logger) as Boolean {
-    var state = new StationHopState();
+    var state = newState();
     state.updateFix(35.681236, 139.767125, 0.0, true, 1000);
     state.updateFix(0.0, 0.0, null, false, 1005);
     Test.assert(!state.hasFix());
@@ -108,7 +112,7 @@ function testStateInvalidFixClearsCandidates(logger as Test.Logger) as Boolean {
 
 (:test)
 function testStateInvalidFixKeepsTarget(logger as Test.Logger) as Boolean {
-    var state = new StationHopState();
+    var state = newState();
     state.updateFix(35.681236, 139.767125, 0.0, true, 1000);
     Test.assert(state.selectCurrent());
     state.updateFix(0.0, 0.0, null, false, 1005);
@@ -120,7 +124,7 @@ function testStateInvalidFixKeepsTarget(logger as Test.Logger) as Boolean {
 
 (:test)
 function testStateBackAfterInvalidFix(logger as Test.Logger) as Boolean {
-    var state = new StationHopState();
+    var state = newState();
     state.updateFix(35.681236, 139.767125, 0.0, true, 1000);
     Test.assert(state.selectCurrent());
     state.updateFix(0.0, 0.0, null, false, 1005);
@@ -134,7 +138,7 @@ function testStateBackAfterInvalidFix(logger as Test.Logger) as Boolean {
 
 (:test)
 function testStateNoRefreshWhileNavigating(logger as Test.Logger) as Boolean {
-    var state = new StationHopState();
+    var state = newState();
     state.updateFix(35.681236, 139.767125, 0.0, true, 1000);
     Test.assert(state.selectCurrent());
     var last = state.getLastSearchAt();
@@ -146,7 +150,7 @@ function testStateNoRefreshWhileNavigating(logger as Test.Logger) as Boolean {
 
 (:test)
 function testStateOutOfRange(logger as Test.Logger) as Boolean {
-    var state = new StationHopState();
+    var state = newState();
     state.updateFix(0.0, 0.0, 0.0, true, 1000);
     Test.assert(state.hasFix());
     Test.assertEqual(state.getReason(), "ok");
@@ -156,7 +160,7 @@ function testStateOutOfRange(logger as Test.Logger) as Boolean {
 
 (:test)
 function testStateNoHeading(logger as Test.Logger) as Boolean {
-    var state = new StationHopState();
+    var state = newState();
     state.updateFix(35.681236, 139.767125, null, true, 1000);
     var rel = state.getCandidateRelative(0);
     Test.assert(rel != null);
@@ -167,7 +171,7 @@ function testStateNoHeading(logger as Test.Logger) as Boolean {
 
 (:test)
 function testStateUpdateNullInfo(logger as Test.Logger) as Boolean {
-    var state = new StationHopState();
+    var state = newState();
     state.update(null, 1000);
     Test.assert(!state.hasFix());
     Test.assertEqual(state.getReason(), "no_info");
@@ -176,7 +180,7 @@ function testStateUpdateNullInfo(logger as Test.Logger) as Boolean {
 
 (:test)
 function testStateEmptySelection(logger as Test.Logger) as Boolean {
-    var state = new StationHopState();
+    var state = newState();
     Test.assert(!state.moveSelection(1));
     Test.assert(!state.selectCurrent());
     Test.assert(!state.backToCandidates());
@@ -185,7 +189,7 @@ function testStateEmptySelection(logger as Test.Logger) as Boolean {
 
 (:test)
 function testStateTargetRelative(logger as Test.Logger) as Boolean {
-    var state = new StationHopState();
+    var state = newState();
     state.updateFix(35.681236, 139.767125, 0.0, true, 1000);
     Test.assert(state.selectCurrent());
     var rel = state.getTargetRelative();
@@ -197,7 +201,7 @@ function testStateTargetRelative(logger as Test.Logger) as Boolean {
 
 (:test)
 function testHopModeStartsNearestUnvisited(logger as Test.Logger) as Boolean {
-    var state = new StationHopState();
+    var state = newState();
     state.updateFix(35.681236, 139.767125, 0.0, true, 1000);
     state.setMode(StationHopMode.HOP, StationHopMode.AUTO);
     Test.assertEqual(state.getMode(), StationHopMode.HOP);
@@ -211,7 +215,7 @@ function testHopModeStartsNearestUnvisited(logger as Test.Logger) as Boolean {
 
 (:test)
 function testHopTargetStableWhileNavigating(logger as Test.Logger) as Boolean {
-    var state = new StationHopState();
+    var state = newState();
     state.updateFix(35.681236, 139.767125, 0.0, true, 1000);
     state.setMode(StationHopMode.HOP, StationHopMode.AUTO);
     Test.assert(state.selectCurrent());
@@ -225,7 +229,7 @@ function testHopTargetStableWhileNavigating(logger as Test.Logger) as Boolean {
 
 (:test)
 function testHopArrivalAutoSwitches(logger as Test.Logger) as Boolean {
-    var state = new StationHopState();
+    var state = newState();
     state.updateFix(35.681236, 139.767125, 0.0, true, 1000);
     state.setMode(StationHopMode.HOP, StationHopMode.AUTO);
     Test.assert(state.selectCurrent());
@@ -252,7 +256,7 @@ function testHopArrivalAutoSwitches(logger as Test.Logger) as Boolean {
 
 (:test)
 function testHopArrivalCooldown(logger as Test.Logger) as Boolean {
-    var state = new StationHopState();
+    var state = newState();
     state.updateFix(35.681236, 139.767125, 0.0, true, 1000);
     state.setMode(StationHopMode.HOP, StationHopMode.AUTO);
     Test.assert(state.selectCurrent());
@@ -279,7 +283,7 @@ function testHopArrivalCooldown(logger as Test.Logger) as Boolean {
 
 (:test)
 function testHopGpsLossStopsArrival(logger as Test.Logger) as Boolean {
-    var state = new StationHopState();
+    var state = newState();
     state.updateFix(35.681236, 139.767125, 0.0, true, 1000);
     state.setMode(StationHopMode.HOP, StationHopMode.AUTO);
     Test.assert(state.selectCurrent());
@@ -300,7 +304,7 @@ function testHopGpsLossStopsArrival(logger as Test.Logger) as Boolean {
 
 (:test)
 function testHopConfirmMode(logger as Test.Logger) as Boolean {
-    var state = new StationHopState();
+    var state = newState();
     state.updateFix(35.681236, 139.767125, 0.0, true, 1000);
     state.setMode(StationHopMode.HOP, StationHopMode.CONFIRM);
     Test.assert(state.selectCurrent());
@@ -326,7 +330,7 @@ function testHopConfirmMode(logger as Test.Logger) as Boolean {
 
 (:test)
 function testHopConfirmDecline(logger as Test.Logger) as Boolean {
-    var state = new StationHopState();
+    var state = newState();
     state.updateFix(35.681236, 139.767125, 0.0, true, 1000);
     state.setMode(StationHopMode.HOP, StationHopMode.CONFIRM);
     Test.assert(state.selectCurrent());
@@ -349,7 +353,7 @@ function testHopConfirmDecline(logger as Test.Logger) as Boolean {
 
 (:test)
 function testHopStopMode(logger as Test.Logger) as Boolean {
-    var state = new StationHopState();
+    var state = newState();
     state.updateFix(35.681236, 139.767125, 0.0, true, 1000);
     state.setMode(StationHopMode.HOP, StationHopMode.STOP);
     Test.assert(state.selectCurrent());
@@ -373,7 +377,7 @@ function testHopStopMode(logger as Test.Logger) as Boolean {
 
 (:test)
 function testHopVisitedExcludedFromCandidates(logger as Test.Logger) as Boolean {
-    var state = new StationHopState();
+    var state = newState();
     state.updateFix(35.681236, 139.767125, 0.0, true, 1000);
     state.setMode(StationHopMode.HOP, StationHopMode.AUTO);
     Test.assert(state.selectCurrent());
@@ -394,7 +398,7 @@ function testHopVisitedExcludedFromCandidates(logger as Test.Logger) as Boolean 
 
 (:test)
 function testHopNoCandidatesFinishes(logger as Test.Logger) as Boolean {
-    var state = new StationHopState();
+    var state = newState();
     state.updateFix(0.0, 0.0, 0.0, true, 1000);
     state.setMode(StationHopMode.HOP, StationHopMode.AUTO);
     Test.assert(state.isHopFinished());
@@ -404,7 +408,7 @@ function testHopNoCandidatesFinishes(logger as Test.Logger) as Boolean {
 
 (:test)
 function testHopModeMenu(logger as Test.Logger) as Boolean {
-    var state = new StationHopState();
+    var state = newState();
     state.openModeMenu();
     Test.assert(state.isModeMenuOpen());
     Test.assertEqual(state.getModeMenuIndex(), 0);
@@ -427,39 +431,34 @@ function testHopModeMenu(logger as Test.Logger) as Boolean {
     state.moveModeMenu(1);
     Test.assertEqual(state.selectModeMenu(), StationHopMenu.ACTION_TOGGLE_RECORDING);
     state.openModeMenu();
-    state.moveModeMenu(1);
-    state.moveModeMenu(1);
-    Test.assertEqual(state.selectModeMenu(), StationHopMenu.ACTION_EXIT_SAVE);
-    state.openModeMenu();
-    state.moveModeMenu(1);
-    state.moveModeMenu(1);
-    state.moveModeMenu(1);
-    Test.assertEqual(state.selectModeMenu(), StationHopMenu.ACTION_EXIT_DISCARD);
-    state.openModeMenu();
-    state.moveModeMenu(1);
-    state.moveModeMenu(1);
-    state.moveModeMenu(1);
-    state.moveModeMenu(1);
-    Test.assertEqual(state.getModeMenuIndex(), 7);
+    state.moveModeMenu(2);
     Test.assertEqual(state.selectModeMenu(), StationHopMenu.ACTION_DISTANCE);
     state.openModeMenu();
-    state.moveModeMenu(1);
-    state.moveModeMenu(1);
-    state.moveModeMenu(1);
-    state.moveModeMenu(1);
-    state.moveModeMenu(1);
+    state.moveModeMenu(3);
+    Test.assertEqual(state.selectModeMenu(), StationHopMenu.ACTION_UNVISITED);
+    state.openModeMenu();
+    state.moveModeMenu(4);
+    Test.assertEqual(state.selectModeMenu(), StationHopMenu.ACTION_RESET_HISTORY);
+    state.openModeMenu();
+    state.moveModeMenu(5);
+    Test.assertEqual(state.selectModeMenu(), StationHopMenu.ACTION_EXIT_SAVE);
+    state.openModeMenu();
+    state.moveModeMenu(6);
+    Test.assertEqual(state.selectModeMenu(), StationHopMenu.ACTION_EXIT_DISCARD);
+    state.openModeMenu();
+    state.moveModeMenu(7);
     Test.assertEqual(state.getModeMenuIndex(), 0);
     Test.assertEqual(state.selectModeMenu(), StationHopMenu.ACTION_MODE);
     Test.assertEqual(state.getMode(), StationHopMode.FREE);
     state.openModeMenu();
     state.moveModeMenu(-1);
-    Test.assertEqual(state.getModeMenuIndex(), 7);
+    Test.assertEqual(state.getModeMenuIndex(), 9);
     return true;
 }
 
 (:test)
 function testDistanceMenu(logger as Test.Logger) as Boolean {
-    var state = new StationHopState();
+    var state = newState();
     Test.assertEqual(state.getDistanceBand(), StationHopDistance.ALL);
     state.openDistanceMenu();
     Test.assert(state.isDistanceMenuOpen());
@@ -523,7 +522,7 @@ function testDistanceBandBoundaries(logger as Test.Logger) as Boolean {
 
 (:test)
 function testDistanceBandFiltersCandidates(logger as Test.Logger) as Boolean {
-    var state = new StationHopState();
+    var state = newState();
     state.updateFix(35.681236, 139.767125, 0.0, true, 1000);
     Test.assertEqual(state.getCandidates().size(), 10);
     state.setDistanceBand(StationHopDistance.UNDER_1KM);
@@ -557,7 +556,7 @@ function testDistanceBandFiltersCandidates(logger as Test.Logger) as Boolean {
 
 (:test)
 function testDistanceBandOutOfRange(logger as Test.Logger) as Boolean {
-    var state = new StationHopState();
+    var state = newState();
     state.updateFix(0.0, 0.0, 0.0, true, 1000);
     Test.assertEqual(state.getCandidates().size(), 0);
     Test.assert(state.isOutOfRange());
@@ -570,7 +569,7 @@ function testDistanceBandOutOfRange(logger as Test.Logger) as Boolean {
 
 (:test)
 function testDistanceBandHopFinished(logger as Test.Logger) as Boolean {
-    var state = new StationHopState();
+    var state = newState();
     state.updateFix(35.681236, 139.767125, 0.0, true, 1000);
     state.setMode(StationHopMode.HOP, StationHopMode.AUTO);
     state.setDistanceBand(StationHopDistance.OVER_5KM);
@@ -583,7 +582,7 @@ function testDistanceBandHopFinished(logger as Test.Logger) as Boolean {
 
 (:test)
 function testDistanceBandKeepsTarget(logger as Test.Logger) as Boolean {
-    var state = new StationHopState();
+    var state = newState();
     state.updateFix(35.681236, 139.767125, 0.0, true, 1000);
     state.setMode(StationHopMode.HOP, StationHopMode.AUTO);
     Test.assert(state.selectCurrent());
@@ -599,7 +598,7 @@ function testDistanceBandKeepsTarget(logger as Test.Logger) as Boolean {
 
 (:test)
 function testHopModeSwitchResetsSession(logger as Test.Logger) as Boolean {
-    var state = new StationHopState();
+    var state = newState();
     state.updateFix(35.681236, 139.767125, 0.0, true, 1000);
     state.setMode(StationHopMode.HOP, StationHopMode.AUTO);
     Test.assert(state.selectCurrent());
@@ -620,7 +619,7 @@ function testHopModeSwitchResetsSession(logger as Test.Logger) as Boolean {
 
 (:test)
 function testHopArrivalNoticeExpires(logger as Test.Logger) as Boolean {
-    var state = new StationHopState();
+    var state = newState();
     state.updateFix(35.681236, 139.767125, 0.0, true, 1000);
     state.setMode(StationHopMode.HOP, StationHopMode.AUTO);
     Test.assert(state.selectCurrent());
@@ -643,7 +642,7 @@ function testHopArrivalNoticeExpires(logger as Test.Logger) as Boolean {
 
 (:test)
 function testHopNextWithinMaxDistance(logger as Test.Logger) as Boolean {
-    var state = new StationHopState();
+    var state = newState();
     state.updateFix(35.681236, 139.767125, 0.0, true, 1000);
     state.setMode(StationHopMode.HOP, StationHopMode.AUTO);
     Test.assert(state.selectCurrent());
@@ -662,7 +661,7 @@ function testHopNextWithinMaxDistance(logger as Test.Logger) as Boolean {
 
 (:test)
 function testHopConfirmRequiresArrival(logger as Test.Logger) as Boolean {
-    var state = new StationHopState();
+    var state = newState();
     state.updateFix(35.681236, 139.767125, 0.0, true, 1000);
     state.setMode(StationHopMode.HOP, StationHopMode.CONFIRM);
     Test.assert(state.selectCurrent());
@@ -673,7 +672,7 @@ function testHopConfirmRequiresArrival(logger as Test.Logger) as Boolean {
 
 (:test)
 function testHopSkipTarget(logger as Test.Logger) as Boolean {
-    var state = new StationHopState();
+    var state = newState();
     state.updateFix(35.681236, 139.767125, 0.0, true, 1000);
     state.setMode(StationHopMode.HOP, StationHopMode.AUTO);
     Test.assert(state.selectCurrent());

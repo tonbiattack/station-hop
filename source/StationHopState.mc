@@ -16,7 +16,9 @@ module StationHopMenu {
     const ACTION_EXIT_DISCARD = 2;
     const ACTION_TOGGLE_RECORDING = 3;
     const ACTION_DISTANCE = 4;
-    const SIZE = 8;
+    const ACTION_UNVISITED = 5;
+    const ACTION_RESET_HISTORY = 6;
+    const SIZE = 10;
 }
 
 class StationHopState {
@@ -67,7 +69,11 @@ class StationHopState {
     private var _outOfRange as Boolean = false;
     private var _bandEmpty as Boolean = false;
 
-    function initialize() {
+    private var _history as StationHopHistory;
+    private var _unvisitedOnly as Boolean = false;
+
+    function initialize(history as StationHopHistory) {
+        _history = history;
     }
 
     // Update from a live Position.Info. Invalid or stale fixes never replace the
@@ -169,17 +175,19 @@ class StationHopState {
             max,
             min
         );
-        if (!_mode.equals(MODE_HOP)) {
-            return raw;
-        }
         var filtered = [];
         for (var i = 0; i < raw.size(); i++) {
             var station = raw[i] as Dictionary;
-            if (!_visited.hasKey(station[:id])) {
-                filtered.add(station);
-                if (filtered.size() >= StationSearch.DEFAULT_LIMIT) {
-                    break;
-                }
+            var id = station[:id] as Number;
+            if (_mode.equals(MODE_HOP) && _visited.hasKey(id)) {
+                continue;
+            }
+            if (_unvisitedOnly && isVisited(id)) {
+                continue;
+            }
+            filtered.add(station);
+            if (filtered.size() >= StationSearch.DEFAULT_LIMIT) {
+                break;
             }
         }
         return filtered;
@@ -345,6 +353,7 @@ class StationHopState {
         var target = _target as Dictionary;
         var targetId = target[:id];
         _visited[targetId] = true;
+        _history.markVisited(targetId as Number);
         _arrived = true;
         _arrivalCount = 0;
         _arrivalCooldownUntil = _now + ARRIVAL_COOLDOWN_SECONDS;
@@ -500,12 +509,21 @@ class StationHopState {
             return StationHopMenu.ACTION_TOGGLE_RECORDING;
         }
         if (index == 5) {
-            return StationHopMenu.ACTION_EXIT_SAVE;
+            return StationHopMenu.ACTION_DISTANCE;
         }
         if (index == 6) {
+            return StationHopMenu.ACTION_UNVISITED;
+        }
+        if (index == 7) {
+            return StationHopMenu.ACTION_RESET_HISTORY;
+        }
+        if (index == 8) {
+            return StationHopMenu.ACTION_EXIT_SAVE;
+        }
+        if (index == 9) {
             return StationHopMenu.ACTION_EXIT_DISCARD;
         }
-        return StationHopMenu.ACTION_DISTANCE;
+        return StationHopMenu.ACTION_MODE;
     }
 
     function openDistanceMenu() as Void {
@@ -563,6 +581,42 @@ class StationHopState {
 
     function isBandEmpty() as Boolean {
         return _bandEmpty;
+    }
+
+    function isVisited(id as Number) as Boolean {
+        return _history.isVisited(id) || _visited.hasKey(id);
+    }
+
+    function isUnvisitedOnly() as Boolean {
+        return _unvisitedOnly;
+    }
+
+    function toggleUnvisitedOnly() as Boolean {
+        _unvisitedOnly = !_unvisitedOnly;
+        _lastSearchLat = null;
+        _lastSearchLon = null;
+        _lastSearchAt = 0;
+        if (_hasFix) {
+            refreshCandidates(true);
+        }
+        return _unvisitedOnly;
+    }
+
+    function resetHistory() as Boolean {
+        _visited = {};
+        var ok = _history.clear();
+        _hopFinished = false;
+        _pendingNext = null;
+        _arrived = false;
+        _arrivalCount = 0;
+        if (_hasFix) {
+            refreshCandidates(true);
+        }
+        return ok;
+    }
+
+    function getHistory() as StationHopHistory {
+        return _history;
     }
 
     function consumeArrivalEvent() as Boolean {
@@ -651,11 +705,10 @@ class StationHopState {
     }
 
     function getVisitedCount() as Number {
+        if (_history.isStorageEnabled()) {
+            return _history.getCount();
+        }
         return _visited.size();
-    }
-
-    function isVisited(id as Number) as Boolean {
-        return _visited.hasKey(id);
     }
 
     function isArrived() as Boolean {

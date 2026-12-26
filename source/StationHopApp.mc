@@ -10,7 +10,7 @@ class StationHopApp extends Application.AppBase {
 
     function initialize() {
         AppBase.initialize();
-        _state = new StationHopState();
+        _state = new StationHopState(new StationHopHistory(true, false));
         _recorder = new StationHopRecorder();
         _view = new StationHopView(_state, _recorder);
     }
@@ -22,6 +22,7 @@ class StationHopApp extends Application.AppBase {
     function onStop(state as Dictionary?) as Void {
         Position.enableLocationEvents(Position.LOCATION_DISABLE, method(:onPosition));
         _recorder.save();
+        _state.getHistory().save();
     }
 
     function onPosition(info as Position.Info) as Void {

@@ -10,6 +10,7 @@ class StationHopView extends WatchUi.View {
     private var _state as StationHopState;
     private var _recorder as StationHopRecorder;
     private var _timer as Timer.Timer?;
+    private var _historyNoticeUntil as Number = 0;
 
     function initialize(state as StationHopState, recorder as StationHopRecorder) {
         View.initialize();
@@ -33,6 +34,9 @@ class StationHopView extends WatchUi.View {
 
     function onTick() as Void {
         _state.update(Position.getInfo(), Time.now().value());
+        if (_state.getHistory().consumeResetNotice()) {
+            _historyNoticeUntil = Time.now().value() + 5;
+        }
         if (_state.consumeArrivalEvent()) {
             vibrate();
         }
@@ -41,6 +45,9 @@ class StationHopView extends WatchUi.View {
 
     function setPosition(info as Position.Info) as Void {
         _state.update(info, Time.now().value());
+        if (_state.getHistory().consumeResetNotice()) {
+            _historyNoticeUntil = Time.now().value() + 5;
+        }
         if (_state.consumeArrivalEvent()) {
             vibrate();
         }
@@ -86,7 +93,11 @@ class StationHopView extends WatchUi.View {
         if (_state.getMode().equals(StationHopMode.HOP)) {
             modeLabel = "駅めぐり";
         }
-        dc.drawText(w / 2, 34, Graphics.FONT_XTINY, modeLabel, Graphics.TEXT_JUSTIFY_CENTER);
+        if (Time.now().value() < _historyNoticeUntil) {
+            dc.drawText(w / 2, 34, Graphics.FONT_XTINY, "履歴を初期化", Graphics.TEXT_JUSTIFY_CENTER);
+        } else {
+            dc.drawText(w / 2, 34, Graphics.FONT_XTINY, modeLabel, Graphics.TEXT_JUSTIFY_CENTER);
+        }
         if (!_state.hasFix()) {
             dc.drawText(w / 2, 80, Graphics.FONT_SMALL, "GPS待機", Graphics.TEXT_JUSTIFY_CENTER);
             dc.drawText(w / 2, 110, Graphics.FONT_XTINY, "位置情報を取得中", Graphics.TEXT_JUSTIFY_CENTER);
@@ -107,6 +118,9 @@ class StationHopView extends WatchUi.View {
         if (!_state.getDistanceBand().equals(StationHopDistance.ALL)) {
             header = "近くの駅 " + StationHopDistance.label(_state.getDistanceBand());
         }
+        if (_state.isUnvisitedOnly()) {
+            header = header + " 未訪問";
+        }
         dc.drawText(w / 2, 62, Graphics.FONT_XTINY, header, Graphics.TEXT_JUSTIFY_CENTER);
         var selected = _state.getSelectedIndex();
         var rowHeight = 23;
@@ -119,6 +133,9 @@ class StationHopView extends WatchUi.View {
             var line = c[:line] as String;
             if (hasDuplicateName(candidates, i) && line.length() > 0) {
                 name = name + " (" + line + ")";
+            }
+            if (_state.isVisited(c[:id] as Number)) {
+                name = "済 " + name;
             }
             var label = fitText(dc, name, Graphics.FONT_XTINY, 170);
             if (i == selected) {
@@ -302,21 +319,23 @@ class StationHopView extends WatchUi.View {
             "駅めぐり 確認",
             "駅めぐり 停止",
             recordingLabel,
+            "距離帯: " + StationHopDistance.label(_state.getDistanceBand()),
+            "未訪問のみ: " + (_state.isUnvisitedOnly() ? "ON" : "OFF"),
+            "履歴リセット",
             "記録を保存して終了",
-            "記録を破棄して終了",
-            "距離帯: " + StationHopDistance.label(_state.getDistanceBand())
+            "記録を破棄して終了"
         ];
         dc.drawText(w / 2, 30, Graphics.FONT_SMALL, "モード", Graphics.TEXT_JUSTIFY_CENTER);
         var selected = _state.getModeMenuIndex();
         for (var i = 0; i < items.size(); i++) {
-            var y = 64 + i * 30;
+            var y = 56 + i * 28;
             if (i == selected) {
                 dc.drawRectangle(40, y - 2, 310, 28);
                 dc.drawText(50, y, Graphics.FONT_XTINY, ">", Graphics.TEXT_JUSTIFY_LEFT);
             }
             dc.drawText(w / 2, y, Graphics.FONT_XTINY, items[i] as String, Graphics.TEXT_JUSTIFY_CENTER);
         }
-        dc.drawText(w / 2, 320, Graphics.FONT_XTINY, "UP/DOWN START", Graphics.TEXT_JUSTIFY_CENTER);
+        dc.drawText(w / 2, 340, Graphics.FONT_XTINY, "UP/DOWN START", Graphics.TEXT_JUSTIFY_CENTER);
     }
 
     private function drawArrow(dc as Dc, direction as Number) as Void {
