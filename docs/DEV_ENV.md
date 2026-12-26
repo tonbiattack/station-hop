@@ -5,7 +5,7 @@
 ## アプリ種別の判断
 
 - **Device App (`watch-app`) を採用**。物理ボタン (UP/DOWN/START/BACK) を直接扱え、独自の `ActivityRecording` を開始・保存・破棄できることをシミュレーターで確認した。
-- Data Field は標準ラン画面との統合候補だが、ボタン入力を直接受け取れる前提にできないため MVP では採用しない。別 Issue で検証する。
+- Data Field は標準ラン画面との統合候補だが、ボタン入力を直接受け取れる前提にできないため MVP では採用しない。Issue #7 で最小プロトタイプを追加し、別途検証する。
 - メモリ上限は `fr165m` で **786432 bytes (768 KB)**。`monkeyc --build-stats 0` で確認できる。
 
 ## ビルド
@@ -23,6 +23,9 @@
 
 # サイズ確認
 ./scripts/build.ps1 -Device fr165m -Output bin/station-hop.prg -Stats
+
+# Data Field 版（Issue #7）
+./scripts/build.ps1 -Device fr165m -Jungle monkey-datafield.jungle -Output bin/station-hop-field.prg -Stats
 ```
 
 `scripts/build.ps1` は `CONNECTIQ_HOME` か `%APPDATA%\Garmin\ConnectIQ\Sdks\connectiq-sdk-*` の最新 SDK を自動で使う。
@@ -117,7 +120,7 @@ python -m unittest discover -s tests -v
 - 実機での到着判定（75m/連続3回/10秒クールダウン）と振動、自動切替の体感。
 - `ActivityRecording` の Garmin Connect 同期、標準ランとの記録差異。
 - コンパス / 停止時の方位、振動、実機の日本語フォント表示。
-- Data Field としての動作。
+- Data Field としての動作（Issue #7 のプロトタイプ含む）。
 
 ### Issue #10 のシミュレーター確認メモ
 
@@ -133,6 +136,14 @@ python -m unittest discover -s tests -v
 - シミュレーター（fr165m）で `コレクション` 画面を確認: `訪問 1 / 3973 駅`、`未訪問 3972 駅`、`達成率 0.0%`、`首都圏 1 / 2228 (0.0%)`、`関西 0 / 1745 (0.0%)`、フッター `UP/DOWN スクロール BACK 戻る`。
 - モードメニューの11項目が画面内に収まるよう、行間を24px、フッターを y=430 に調整した。
 - 単体テスト `testCollectionEmpty` / `testCollectionVisitedAndRegions` / `testCollectionPercentFormat` / `testCollectionIndexLookup` / `testCollectionScreenState` を追加。実機での表示・スクロールは未確認。
+
+### Issue #7 のシミュレーター確認メモ
+
+- Data Field 版は `manifest-datafield.xml` / `monkey-datafield.jungle` / `source/StationHopDataField.mc` で追加。`monkey-datafield.jungle` は `StationData.mc` / `Geo.mc` / `StationSearch.mc` / `Nav.mc` / `StationHopDataField.mc` のみをビルド対象にし、Device App 用の画面・状態・記録コードを含めない。
+- ビルド結果: Code 5125 bytes / Data 218103 bytes / Total 223228 bytes / PRG 327548 bytes。`--build-stats` は Device App の上限 786432 bytes を表示するが、シミュレーターの Data Field メモリ表示は 252.5 KB 上限で、223228 bytes は上限内（約86%）。
+- シミュレーターで `monkeydo bin/station-hop-field.prg fr165m` を直接実行すると `Unexpected Type Error / Failed to start CIQ Application` でクラッシュする。最小の Data Field（`Hello` 表示のみ）でも同じため、Data Field を単体アプリとして直接起動する手順の問題と判断した。
+- シミュレーターの `Simulation > Activity Select` でアクティビティを開始し、`Data Fields` メニューからデータフィールドを割り当てる検証は、メニュー操作の座標特定に時間がかかり未完了。実機での Data Field 動作も未確認。
+- 単体テストは Device App 側の 79 件が PASS。Data Field 固有のテストは未追加。
 
 ### Issue #9 のシミュレーター確認メモ
 
