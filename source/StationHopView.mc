@@ -58,6 +58,10 @@ class StationHopView extends WatchUi.View {
         dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_BLACK);
         dc.clear();
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+        if (_state.isCollectionOpen()) {
+            drawCollection(dc);
+            return;
+        }
         if (_state.isDistanceMenuOpen()) {
             drawDistanceMenu(dc);
             return;
@@ -284,6 +288,58 @@ class StationHopView extends WatchUi.View {
         dc.drawText(w / 2, 350, Graphics.FONT_XTINY, "BACK 終了", Graphics.TEXT_JUSTIFY_CENTER);
     }
 
+    private function drawCollection(dc as Dc) as Void {
+        var w = dc.getWidth();
+        var stats = _state.getCollectionStats();
+        dc.drawText(w / 2, 30, Graphics.FONT_SMALL, "コレクション", Graphics.TEXT_JUSTIFY_CENTER);
+        dc.drawText(
+            w / 2,
+            80,
+            Graphics.FONT_XTINY,
+            Lang.format("訪問 $1$ / $2$ 駅", [stats[:visited], stats[:total]]),
+            Graphics.TEXT_JUSTIFY_CENTER
+        );
+        dc.drawText(
+            w / 2,
+            110,
+            Graphics.FONT_XTINY,
+            Lang.format("未訪問 $1$ 駅", [stats[:unvisited]]),
+            Graphics.TEXT_JUSTIFY_CENTER
+        );
+        dc.drawText(
+            w / 2,
+            140,
+            Graphics.FONT_SMALL,
+            "達成率 " + (stats[:percentText] as String),
+            Graphics.TEXT_JUSTIFY_CENTER
+        );
+        var regions = stats[:regions] as Array;
+        var scroll = _state.getCollectionScroll();
+        for (var i = 0; i < 2 && scroll + i < regions.size(); i++) {
+            var region = regions[scroll + i] as Dictionary;
+            var y = 200 + i * 60;
+            dc.drawText(
+                w / 2,
+                y,
+                Graphics.FONT_XTINY,
+                region[:name] as String,
+                Graphics.TEXT_JUSTIFY_CENTER
+            );
+            dc.drawText(
+                w / 2,
+                y + 24,
+                Graphics.FONT_XTINY,
+                Lang.format(
+                    "$1$ / $2$ ($3$)",
+                    [region[:visited], region[:total], region[:percentText]]
+                ),
+                Graphics.TEXT_JUSTIFY_CENTER
+            );
+        }
+        dc.drawText(w / 2, 340, Graphics.FONT_XTINY, "UP/DOWN スクロール", Graphics.TEXT_JUSTIFY_CENTER);
+        dc.drawText(w / 2, 365, Graphics.FONT_XTINY, "BACK 戻る", Graphics.TEXT_JUSTIFY_CENTER);
+    }
+
     private function drawDistanceMenu(dc as Dc) as Void {
         var w = dc.getWidth();
         dc.drawText(w / 2, 30, Graphics.FONT_SMALL, "距離帯", Graphics.TEXT_JUSTIFY_CENTER);
@@ -321,6 +377,7 @@ class StationHopView extends WatchUi.View {
             recordingLabel,
             "距離帯: " + StationHopDistance.label(_state.getDistanceBand()),
             "未訪問のみ: " + (_state.isUnvisitedOnly() ? "ON" : "OFF"),
+            "コレクション",
             "履歴リセット",
             "記録を保存して終了",
             "記録を破棄して終了"
@@ -328,14 +385,14 @@ class StationHopView extends WatchUi.View {
         dc.drawText(w / 2, 30, Graphics.FONT_SMALL, "モード", Graphics.TEXT_JUSTIFY_CENTER);
         var selected = _state.getModeMenuIndex();
         for (var i = 0; i < items.size(); i++) {
-            var y = 56 + i * 28;
+            var y = 56 + i * 24;
             if (i == selected) {
-                dc.drawRectangle(40, y - 2, 310, 28);
+                dc.drawRectangle(40, y - 2, 310, 24);
                 dc.drawText(50, y, Graphics.FONT_XTINY, ">", Graphics.TEXT_JUSTIFY_LEFT);
             }
             dc.drawText(w / 2, y, Graphics.FONT_XTINY, items[i] as String, Graphics.TEXT_JUSTIFY_CENTER);
         }
-        dc.drawText(w / 2, 340, Graphics.FONT_XTINY, "UP/DOWN START", Graphics.TEXT_JUSTIFY_CENTER);
+        dc.drawText(w / 2, 430, Graphics.FONT_XTINY, "UP/DOWN START", Graphics.TEXT_JUSTIFY_CENTER);
     }
 
     private function drawArrow(dc as Dc, direction as Number) as Void {

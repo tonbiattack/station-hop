@@ -18,7 +18,8 @@ module StationHopMenu {
     const ACTION_DISTANCE = 4;
     const ACTION_UNVISITED = 5;
     const ACTION_RESET_HISTORY = 6;
-    const SIZE = 10;
+    const ACTION_COLLECTION = 7;
+    const SIZE = 11;
 }
 
 class StationHopState {
@@ -71,6 +72,8 @@ class StationHopState {
 
     private var _history as StationHopHistory;
     private var _unvisitedOnly as Boolean = false;
+    private var _collectionOpen as Boolean = false;
+    private var _collectionScroll as Number = 0;
 
     function initialize(history as StationHopHistory) {
         _history = history;
@@ -515,12 +518,15 @@ class StationHopState {
             return StationHopMenu.ACTION_UNVISITED;
         }
         if (index == 7) {
-            return StationHopMenu.ACTION_RESET_HISTORY;
+            return StationHopMenu.ACTION_COLLECTION;
         }
         if (index == 8) {
-            return StationHopMenu.ACTION_EXIT_SAVE;
+            return StationHopMenu.ACTION_RESET_HISTORY;
         }
         if (index == 9) {
+            return StationHopMenu.ACTION_EXIT_SAVE;
+        }
+        if (index == 10) {
             return StationHopMenu.ACTION_EXIT_DISCARD;
         }
         return StationHopMenu.ACTION_MODE;
@@ -617,6 +623,48 @@ class StationHopState {
 
     function getHistory() as StationHopHistory {
         return _history;
+    }
+
+    function openCollection() as Void {
+        _modeMenuOpen = false;
+        _distanceMenuOpen = false;
+        _collectionOpen = true;
+        _collectionScroll = 0;
+    }
+
+    function closeCollection() as Void {
+        _collectionOpen = false;
+    }
+
+    function isCollectionOpen() as Boolean {
+        return _collectionOpen;
+    }
+
+    function getCollectionStats() as Dictionary {
+        return StationHopCollection.stats(_history);
+    }
+
+    function getCollectionScroll() as Number {
+        return _collectionScroll;
+    }
+
+    function moveCollection(delta as Number) as Boolean {
+        if (!_collectionOpen) {
+            return false;
+        }
+        var maxScroll = StationData.REGION_COUNT - 2;
+        if (maxScroll < 0) {
+            maxScroll = 0;
+        }
+        var next = _collectionScroll + delta;
+        if (next < 0) {
+            next = 0;
+        }
+        if (next > maxScroll) {
+            next = maxScroll;
+        }
+        _collectionScroll = next;
+        return true;
     }
 
     function consumeArrivalEvent() as Boolean {

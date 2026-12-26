@@ -38,6 +38,11 @@ REGIONS: Dict[str, Tuple[float, float, float, float]] = {
     "japan": (20.0, 46.0, 122.0, 154.0),
 }
 
+# Regions shown in the on-device collection screen. The order is stable and
+# is also used for the generated REGION_IDS array.
+REGION_ORDER = ("kanto", "kansai")
+REGION_LABELS = {"kanto": "首都圏", "kansai": "関西"}
+
 
 def haversine_meters(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
     """Great-circle distance in metres."""
@@ -489,6 +494,14 @@ def write_monkeyc(dataset: Dict[str, Any], path: Path) -> None:
     grid_keys = ", ".join(str(k) for k in grid["keys"])
     grid_starts = ", ".join(str(s) for s in grid["starts"])
     grid_indices = ", ".join(str(i) for i in grid["indices"])
+    region_ids = ", ".join(
+        str(REGION_ORDER.index(s["region"]) if s.get("region") in REGION_ORDER else -1)
+        for s in stations
+    )
+    region_names = ", ".join(f'"{REGION_LABELS[r]}"' for r in REGION_ORDER)
+    region_counts = ", ".join(
+        str(sum(1 for s in stations if s.get("region") == r)) for r in REGION_ORDER
+    )
     meta = dataset["meta"]
     version = ":".join(
         [
@@ -510,6 +523,7 @@ module StationData {{
     const GRID_MAX_LAT_CELL = {grid["maxLatCell"]};
     const GRID_MIN_LON_CELL = {grid["minLonCell"]};
     const GRID_MAX_LON_CELL = {grid["maxLonCell"]};
+    const REGION_COUNT = {len(REGION_ORDER)};
     // Large array literals are declared as var: the 9.3.0 const type checker
     // overflows its stack on multi-thousand-element const arrays.
     var IDS = [{ids}];
@@ -517,6 +531,9 @@ module StationData {{
     var LONS = [{lons}];
     var NAMES = [{names}];
     var LINES = [{lines}];
+    var REGION_IDS = [{region_ids}];
+    var REGION_NAMES = [{region_names}];
+    var REGION_COUNTS = [{region_counts}];
     var GRID_KEYS = [{grid_keys}];
     var GRID_STARTS = [{grid_starts}];
     var GRID_INDICES = [{grid_indices}];

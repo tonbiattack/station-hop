@@ -77,10 +77,17 @@
 
 ### 7.1 実装メモ（Issue #10）
 
-- 訪問済み駅IDは `Application.Storage` の `station_hop_visited` にカンマ区切りで保存し、データ版は `station_hop_data_version` に保存する。起動時に読み込み、`StationData.DATA_VERSION` と不一致なら履歴を破棄する。
+- 訪問済み駅IDは `Application.Storage` の `visited_ids` にカンマ区切りで保存し、データ版は `visited_version` に保存する。起動時に読み込み、`StationData.DATA_VERSION` と不一致なら履歴を破棄する。
 - モードメニューに「未訪問のみ」と「履歴リセット」を追加。未訪問のみは候補一覧と駅巡りの次駅検索を未訪問駅に絞る。履歴リセットは保存済み履歴を消去する。
 - 保存失敗時は「履歴を保存できません」を表示し、セッション内の訪問済み集合は維持する。破損データは空履歴として扱う。
 - 単体テスト `testHistoryEmpty` / `testHistoryMarkVisited` / `testHistoryPersistence` / `testHistorySaveFailure` / `testHistoryVersionMismatch` / `testHistoryCorrupt` / `testHistoryClear` / `testHistoryDisabled` / `testStateUnvisitedOnly` / `testStateResetHistory` / `testStatePersistentCount` を追加。シミュレーター（fr165m）でモードメニューと保存内容を確認。実機の永続化・再起動後の保持は未確認。
+
+### 7.2 実装メモ（Issue #11）
+
+- モードメニューに「コレクション」を追加。訪問駅数・未訪問駅数・達成率と地域別（首都圏 / 関西）の訪問数・達成率を表示する。
+- 地域別の分母は `StationData.REGION_COUNTS` を使い、`StationHopCollection.stats(history)` が `total` / `visited` / `unvisited` / `percent` / `regions` を返す。地域は `StationData.REGION_IDS` で駅IDから判定する。
+- コレクション画面は UP/DOWN で地域をスクロールし、BACK で候補一覧へ戻る。モードメニューは11項目になり、画面内に収まるよう行間を24px、フッターを y=430 に調整した。
+- 単体テスト `testCollectionEmpty` / `testCollectionVisitedAndRegions` / `testCollectionPercentFormat` / `testCollectionIndexLookup` / `testCollectionScreenState` を追加。シミュレーター（fr165m）でコレクション画面と地域別表示を確認。実機での表示・スクロールは未確認。
 
 ## 8. 記録・プライバシー
 - Device App で独自記録する場合は ActivityRecording の利用可否、ラン種別、開始/停止/一時停止/保存/破棄、Garmin Connect同期を実機検証。標準ランでの計測（心拍、トレーニング効果等）との差異を明記。
