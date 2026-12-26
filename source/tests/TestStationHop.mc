@@ -438,21 +438,24 @@ function testHopModeMenu(logger as Test.Logger) as Boolean {
     Test.assertEqual(state.selectModeMenu(), StationHopMenu.ACTION_UNVISITED);
     state.openModeMenu();
     state.moveModeMenu(4);
-    Test.assertEqual(state.selectModeMenu(), StationHopMenu.ACTION_RESET_HISTORY);
+    Test.assertEqual(state.selectModeMenu(), StationHopMenu.ACTION_COLLECTION);
     state.openModeMenu();
     state.moveModeMenu(5);
-    Test.assertEqual(state.selectModeMenu(), StationHopMenu.ACTION_EXIT_SAVE);
+    Test.assertEqual(state.selectModeMenu(), StationHopMenu.ACTION_RESET_HISTORY);
     state.openModeMenu();
     state.moveModeMenu(6);
-    Test.assertEqual(state.selectModeMenu(), StationHopMenu.ACTION_EXIT_DISCARD);
+    Test.assertEqual(state.selectModeMenu(), StationHopMenu.ACTION_EXIT_SAVE);
     state.openModeMenu();
     state.moveModeMenu(7);
+    Test.assertEqual(state.selectModeMenu(), StationHopMenu.ACTION_EXIT_DISCARD);
+    state.openModeMenu();
+    state.moveModeMenu(8);
     Test.assertEqual(state.getModeMenuIndex(), 0);
     Test.assertEqual(state.selectModeMenu(), StationHopMenu.ACTION_MODE);
     Test.assertEqual(state.getMode(), StationHopMode.FREE);
     state.openModeMenu();
     state.moveModeMenu(-1);
-    Test.assertEqual(state.getModeMenuIndex(), 9);
+    Test.assertEqual(state.getModeMenuIndex(), 10);
     return true;
 }
 

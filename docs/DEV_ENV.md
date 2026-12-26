@@ -89,8 +89,8 @@ python -m unittest discover -s tests -v
 
 確認済み（2026-12-26, SDK 9.3.0, fr165m）:
 
-- `monkeyc` ビルド成功。Issue #10 時点のビルド統計: Code 16749 bytes / Data 201398 bytes / Total 218147 bytes (27.74% of 786432)、PRG 346284 bytes。
-- Monkey C 単体テスト 74 件 PASS（`./scripts/test.ps1 -Device fr165m`）。Python テスト 31 件 PASS。
+- `monkeyc` ビルド成功。Issue #11 時点のビルド統計: Code 18134 bytes / Data 221734 bytes / Total 239868 bytes (30.50% of 786432)、PRG 370540 bytes。
+- Monkey C 単体テスト 79 件 PASS（`./scripts/test.ps1 -Device fr165m`）。Python テスト 31 件 PASS。
 - 自由探索モード: GPS待機 → 候補一覧（近隣10駅、駅名・相対方向・直線距離）→ UP/DOWN 選択 → START 決定 → ナビ画面（駅名・路線名・矢印・距離）→ BACK で候補へ戻る。
 - 駅巡りモード: BACK でモードメニュー（自由探索 / 駅めぐり 自動 / 駅めぐり 確認 / 駅めぐり 停止 / 終了）。候補一覧で START するとナビ開始。到着後は「到着」「次の駅」を表示し、確認式では START で次駅へ進む。自動式では到着後に次の未訪問駅へ切り替わる。
 - 到着判定は目標代表点の半径75m以内で有効なGPSが連続3回。到着後10秒クールダウン。GPS喪失時は到着判定と自動切替を停止する。
@@ -103,7 +103,7 @@ python -m unittest discover -s tests -v
 - 物理ボタン UP/DOWN/START/BACK の入力。fr165m では LIGHT/KEY_MENU がアプリに届かないため、モードメニューは BACK で開く。
 - `ActivityRecording.createSession({:name=>"Station Hop Probe", :sport=>Activity.SPORT_GENERIC})` の start / stop / save / discard。
 - アクティビティ記録: モードメニューの「記録 開始」で `ActivityRecording` セッションを開始し、「記録 一時停止 / 記録 再開 / 記録を保存して終了 / 記録を破棄して終了」を選べる。`Session.stop()` を一時停止、`Session.start()` を再開として扱う（SDK に pause/resume はない）。シミュレーターで `save=true` / `discard=true` を確認。FIT ファイルはシミュレーターの仮想ファイルシステムに保存され、ホストの `%APPDATA%\Garmin` には出ない。
-- 記録中は候補画面右上に `REC`、一時停止中は `PAUSE` を表示する。モードメニューは10項目（自由探索 / 駅めぐり 自動 / 駅めぐり 確認 / 駅めぐり 停止 / 記録 一時停止・再開・開始 / 距離帯 / 未訪問のみ / 履歴リセット / 記録を保存して終了 / 記録を破棄して終了）。
+- 記録中は候補画面右上に `REC`、一時停止中は `PAUSE` を表示する。モードメニューは11項目（自由探索 / 駅めぐり 自動 / 駅めぐり 確認 / 駅めぐり 停止 / 記録 一時停止・再開・開始 / 距離帯 / 未訪問のみ / コレクション / 履歴リセット / 記録を保存して終了 / 記録を破棄して終了）。
 - メモリ使用量（シミュレーター表示）: Issue #6 時点で約498KB（上限763.6KB表示）。記録の有無で大きな差は見られなかった。Issue #5 時点では約214KBと表示されており、表示値の変動要因は未確認。実機での計測が必要。
 - 日本語文字列の表示（シミュレーター言語 jpn）。
 
@@ -121,11 +121,18 @@ python -m unittest discover -s tests -v
 
 ### Issue #10 のシミュレーター確認メモ
 
-- 訪問済み駅は `Application.Storage` の `station_hop_visited` にカンマ区切りの駅IDで保存する。データ版は `station_hop_data_version` に保存し、`StationData.DATA_VERSION` と不一致なら履歴を破棄する。
+- 訪問済み駅は `Application.Storage` の `visited_ids` にカンマ区切りの駅IDで保存する。データ版は `visited_version` に保存し、`StationData.DATA_VERSION` と不一致なら履歴を破棄する。
 - モードメニューは10項目。`未訪問のみ` は候補一覧と駅巡りの次駅検索を未訪問駅に絞り、`履歴リセット` は保存済み履歴を消去する。
 - 単体テスト `testHistory*` / `testStateUnvisitedOnly` / `testStateResetHistory` / `testStatePersistentCount` で保存・読込・版不一致・破損・保存失敗・リセットを確認。シミュレーターの `File > Edit Persistent Storage > Edit Application.Storage data` で保存内容を確認できる。
 - 保存失敗時は「履歴を保存できません」を表示し、セッション内の訪問済み集合は維持する。
 - 実機での Application.Storage 永続化・アプリ再起動後の保持は未検証。
+
+### Issue #11 のシミュレーター確認メモ
+
+- モードメニューは11項目。`コレクション` を選ぶと、訪問駅数・未訪問駅数・達成率と地域別（首都圏 / 関西）の訪問数・達成率を表示する。
+- シミュレーター（fr165m）で `コレクション` 画面を確認: `訪問 1 / 3973 駅`、`未訪問 3972 駅`、`達成率 0.0%`、`首都圏 1 / 2228 (0.0%)`、`関西 0 / 1745 (0.0%)`、フッター `UP/DOWN スクロール BACK 戻る`。
+- モードメニューの11項目が画面内に収まるよう、行間を24px、フッターを y=430 に調整した。
+- 単体テスト `testCollectionEmpty` / `testCollectionVisitedAndRegions` / `testCollectionPercentFormat` / `testCollectionIndexLookup` / `testCollectionScreenState` を追加。実機での表示・スクロールは未確認。
 
 ### Issue #9 のシミュレーター確認メモ
 

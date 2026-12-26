@@ -13,6 +13,24 @@ class StationHopDelegate extends WatchUi.InputDelegate {
 
     function onKey(evt as KeyEvent) as Boolean {
         var key = evt.getKey();
+        if (_state.isCollectionOpen()) {
+            if (key == WatchUi.KEY_UP) {
+                _state.moveCollection(-1);
+                WatchUi.requestUpdate();
+                return true;
+            }
+            if (key == WatchUi.KEY_DOWN) {
+                _state.moveCollection(1);
+                WatchUi.requestUpdate();
+                return true;
+            }
+            if (key == WatchUi.KEY_ESC || key == WatchUi.KEY_START || key == WatchUi.KEY_ENTER) {
+                _state.closeCollection();
+                WatchUi.requestUpdate();
+                return true;
+            }
+            return true;
+        }
         if (_state.isDistanceMenuOpen()) {
             if (key == WatchUi.KEY_UP) {
                 _state.moveDistanceMenu(-1);
@@ -71,6 +89,11 @@ class StationHopDelegate extends WatchUi.InputDelegate {
                 }
                 if (action == StationHopMenu.ACTION_UNVISITED) {
                     _state.toggleUnvisitedOnly();
+                    WatchUi.requestUpdate();
+                    return true;
+                }
+                if (action == StationHopMenu.ACTION_COLLECTION) {
+                    _state.openCollection();
                     WatchUi.requestUpdate();
                     return true;
                 }
