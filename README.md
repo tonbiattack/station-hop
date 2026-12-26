@@ -29,7 +29,7 @@
 - 訪問済み駅の永続化: 訪問済み駅IDを `Application.Storage` にカンマ区切りで保存し、起動時に読み込む。保存先キーは `visited_ids`、データ版キーは `visited_version`。データ版が変わった場合は履歴を破棄する。モードメニューの「未訪問のみ」で候補を未訪問駅に絞り、「履歴リセット」で保存済み履歴を消去できる。保存失敗時は「履歴を保存できません」と表示し、セッション内の訪問済み集合は維持する。
 - コレクション: モードメニューの「コレクション」で、訪問駅数・未訪問駅数・達成率と地域別（首都圏 / 関西）の訪問数を表示する。UP/DOWN で地域をスクロールし、BACK で候補一覧へ戻る。地域別の分母は `StationData.REGION_COUNTS` を使う。
 - アクティビティ記録: モードメニューの「記録 開始」で `ActivityRecording` セッションを開始し、一時停止/再開、保存して終了、破棄して終了を選べる。記録は Garmin Connect 同期を想定した FIT ファイル。画面更新は1秒、候補再検索は移動50mまたは15秒。記録の一時停止は `Session.stop()`、再開は `Session.start()` を使う（SDK に pause/resume はない）。シミュレーターのメモリ表示は約498KB（上限763.6KB表示）で、記録の有無による大きな差は見られなかった。実機計測が必要。
-- Data Field 版は未実装（Issue #7）。
+- Data Field 版（Issue #7）: 標準ラン画面で使う最小プロトタイプ。最寄り駅名・相対方向矢印・直線距離を表示する。ビルドは `./scripts/build.ps1 -Device fr165m -Jungle monkey-datafield.jungle -Output bin/station-hop-field.prg`。シミュレーターでは Data Field の直接起動がクラッシュし、アクティビティへのデータフィールド割当てによる動作確認は未完了。実機確認も未実施。
 
 - [MVP仕様書](docs/SPEC.md)
 - [開発環境・検証メモ](docs/DEV_ENV.md)
@@ -40,6 +40,7 @@
 
 ```powershell
 ./scripts/build.ps1 -Device fr165m -Output bin/station-hop.prg
+./scripts/build.ps1 -Device fr165m -Jungle monkey-datafield.jungle -Output bin/station-hop-field.prg
 ./scripts/test.ps1 -Device fr165m
 python -m unittest discover -s tests -v
 ```

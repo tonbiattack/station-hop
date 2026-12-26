@@ -3,4 +3,5 @@
     <string id="GpsWaiting">GPS待機</string>
     <string id="GpsReady">GPS OK</string>
     <string id="Recording">REC</string>
+    <string id="DataFieldName">Station Hop Field</string>
 </resources>

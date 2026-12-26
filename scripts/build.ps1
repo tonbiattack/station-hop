@@ -2,6 +2,7 @@ param(
     [string]$Device = "fr165m",
     [string]$Output = "bin/station-hop.prg",
     [string]$Key = "keys/developer_key.der",
+    [string]$Jungle = "monkey.jungle",
     [switch]$Test,
     [switch]$Release,
     [switch]$Stats
@@ -40,7 +41,7 @@ if ($outDir -and -not (Test-Path $outDir)) {
     New-Item -ItemType Directory -Path $outDir -Force | Out-Null
 }
 
-$args = @("-f", "monkey.jungle", "-d", $Device, "-o", $Output, "-y", $Key)
+$args = @("-f", $Jungle, "-d", $Device, "-o", $Output, "-y", $Key)
 if ($Test) { $args += "-t" }
 if ($Release) { $args += "-r" }
 if ($Stats) { $args += "--build-stats", "0" }
