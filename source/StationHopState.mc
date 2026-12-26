@@ -2,8 +2,27 @@ import Toybox.Lang;
 import Toybox.Position;
 import Toybox.Time;
 
+module StationHopMode {
+    const FREE = "free";
+    const HOP = "hop";
+    const AUTO = "auto";
+    const CONFIRM = "confirm";
+    const STOP = "stop";
+}
+
 class StationHopState {
     const MAX_CANDIDATE_DISTANCE_M = 50000.0;
+    const NEXT_STATION_MAX_DISTANCE_M = 5000.0;
+    const HOP_SEARCH_LIMIT = 50;
+    const ARRIVAL_REQUIRED_FIXES = 3;
+    const ARRIVAL_COOLDOWN_SECONDS = 10;
+    const ARRIVAL_NOTICE_SECONDS = 3;
+
+    const MODE_FREE = "free";
+    const MODE_HOP = "hop";
+    const HOP_AUTO = "auto";
+    const HOP_CONFIRM = "confirm";
+    const HOP_STOP = "stop";
 
     private var _lat as Float?;
     private var _lon as Float?;
@@ -18,6 +37,20 @@ class StationHopState {
     private var _lastSearchLon as Float? = null;
     private var _lastSearchAt as Number = 0;
     private var _now as Number = 0;
+
+    private var _mode as String = "free";
+    private var _hopSetting as String = "auto";
+    private var _visited as Dictionary = {};
+    private var _arrivalCount as Number = 0;
+    private var _arrivalCooldownUntil as Number = 0;
+    private var _arrivalNoticeUntil as Number = 0;
+    private var _arrivalEvent as Boolean = false;
+    private var _arrived as Boolean = false;
+    private var _pendingNext as Dictionary? = null;
+    private var _hopFinished as Boolean = false;
+
+    private var _modeMenuOpen as Boolean = false;
+    private var _modeMenuIndex as Number = 0;
 
     function initialize() {
     }
@@ -36,6 +69,8 @@ class StationHopState {
             _reason = "ok";
             if (!_navigating) {
                 refreshCandidates(false);
+            } else {
+                checkArrival();
             }
             return;
         }
@@ -61,6 +96,8 @@ class StationHopState {
             _reason = "ok";
             if (!_navigating) {
                 refreshCandidates(false);
+            } else {
+                checkArrival();
             }
             return;
         }
@@ -90,6 +127,8 @@ class StationHopState {
         _lastSearchLat = null;
         _lastSearchLon = null;
         _lastSearchAt = 0;
+        _arrivalCount = 0;
+        _hopFinished = false;
     }
 
     // Re-search when the runner has moved 50 m or 15 seconds have passed.
@@ -116,12 +155,32 @@ class StationHopState {
         if (_candidates.size() > 0 && _selectedIndex >= 0 && _selectedIndex < _candidates.size()) {
             oldId = (_candidates[_selectedIndex] as Dictionary)[:id];
         }
-        _candidates = StationSearch.nearest(
-            _lat as Float,
-            _lon as Float,
-            StationSearch.DEFAULT_LIMIT,
-            MAX_CANDIDATE_DISTANCE_M
-        );
+        if (_mode.equals(MODE_HOP)) {
+            var raw = StationSearch.nearest(
+                _lat as Float,
+                _lon as Float,
+                HOP_SEARCH_LIMIT,
+                NEXT_STATION_MAX_DISTANCE_M
+            );
+            var filtered = [];
+            for (var i = 0; i < raw.size(); i++) {
+                var station = raw[i] as Dictionary;
+                if (!_visited.hasKey(station[:id])) {
+                    filtered.add(station);
+                    if (filtered.size() >= StationSearch.DEFAULT_LIMIT) {
+                        break;
+                    }
+                }
+            }
+            _candidates = filtered;
+        } else {
+            _candidates = StationSearch.nearest(
+                _lat as Float,
+                _lon as Float,
+                StationSearch.DEFAULT_LIMIT,
+                MAX_CANDIDATE_DISTANCE_M
+            );
+        }
         _lastSearchLat = _lat;
         _lastSearchLon = _lon;
         _lastSearchAt = _now;
@@ -140,6 +199,7 @@ class StationHopState {
         if (_selectedIndex < 0) {
             _selectedIndex = 0;
         }
+        _hopFinished = _mode.equals(MODE_HOP) && _candidates.size() == 0;
     }
 
     function moveSelection(delta as Number) as Boolean {
@@ -160,6 +220,10 @@ class StationHopState {
         }
         _target = _candidates[_selectedIndex] as Dictionary;
         _navigating = true;
+        _arrived = false;
+        _pendingNext = null;
+        _hopFinished = false;
+        _arrivalCount = 0;
         return true;
     }
 
@@ -173,6 +237,9 @@ class StationHopState {
         }
         _navigating = false;
         _target = null;
+        _arrived = false;
+        _pendingNext = null;
+        _arrivalCount = 0;
         if (_hasFix) {
             refreshCandidates(true);
             if (targetId != null) {
@@ -184,6 +251,221 @@ class StationHopState {
                 }
             }
         }
+        return true;
+    }
+
+    // Manual switch in station-hopping mode. The current target is not marked
+    // visited; the runner can pick another unvisited station from the list.
+    function skipTarget() as Boolean {
+        if (!_navigating) {
+            return false;
+        }
+        _navigating = false;
+        _target = null;
+        _arrived = false;
+        _pendingNext = null;
+        _arrivalCount = 0;
+        if (_hasFix) {
+            refreshCandidates(true);
+        }
+        return true;
+    }
+
+    private function checkArrival() as Void {
+        if (!_navigating || !_mode.equals(MODE_HOP) || _target == null || !_hasFix) {
+            _arrivalCount = 0;
+            return;
+        }
+        if (_now < _arrivalCooldownUntil) {
+            _arrivalCount = 0;
+            return;
+        }
+        var rel = relativeFor(_target as Dictionary);
+        if (rel == null) {
+            _arrivalCount = 0;
+            return;
+        }
+        var distance = rel[:distance] as Float;
+        if (distance <= Nav.ARRIVAL_RADIUS_M) {
+            _arrivalCount = _arrivalCount + 1;
+            if (_arrivalCount >= ARRIVAL_REQUIRED_FIXES) {
+                onArrival();
+            }
+        } else {
+            _arrivalCount = 0;
+        }
+    }
+
+    private function onArrival() as Void {
+        var target = _target as Dictionary;
+        var targetId = target[:id];
+        _visited[targetId] = true;
+        _arrived = true;
+        _arrivalCount = 0;
+        _arrivalCooldownUntil = _now + ARRIVAL_COOLDOWN_SECONDS;
+        _arrivalNoticeUntil = _now + ARRIVAL_NOTICE_SECONDS;
+        _arrivalEvent = true;
+        if (_hopSetting.equals(HOP_AUTO)) {
+            var next = findNextUnvisited();
+            if (next != null) {
+                _target = next;
+                _navigating = true;
+                _arrived = false;
+                _pendingNext = null;
+                _hopFinished = false;
+            } else {
+                _target = null;
+                _navigating = false;
+                _pendingNext = null;
+                _hopFinished = true;
+            }
+        } else if (_hopSetting.equals(HOP_CONFIRM)) {
+            _pendingNext = findNextUnvisited();
+        } else {
+            _pendingNext = null;
+        }
+    }
+
+    private function findNextUnvisited() as Dictionary? {
+        if (!_hasFix || _lat == null || _lon == null) {
+            return null;
+        }
+        var raw = StationSearch.nearest(
+            _lat as Float,
+            _lon as Float,
+            HOP_SEARCH_LIMIT,
+            NEXT_STATION_MAX_DISTANCE_M
+        );
+        for (var i = 0; i < raw.size(); i++) {
+            var station = raw[i] as Dictionary;
+            if (!_visited.hasKey(station[:id])) {
+                return station;
+            }
+        }
+        return null;
+    }
+
+    function confirmNext() as Boolean {
+        if (!_arrived || !_mode.equals(MODE_HOP) || !_hopSetting.equals(HOP_CONFIRM)) {
+            return false;
+        }
+        if (_pendingNext != null) {
+            _target = _pendingNext as Dictionary;
+            _navigating = true;
+            _arrived = false;
+            _pendingNext = null;
+            _arrivalCount = 0;
+            _hopFinished = false;
+            return true;
+        }
+        _navigating = false;
+        _target = null;
+        _arrived = false;
+        _pendingNext = null;
+        _hopFinished = true;
+        return true;
+    }
+
+    function declineNext() as Boolean {
+        if (!_arrived || !_mode.equals(MODE_HOP) || !_hopSetting.equals(HOP_CONFIRM)) {
+            return false;
+        }
+        _navigating = false;
+        _target = null;
+        _arrived = false;
+        _pendingNext = null;
+        _arrivalCount = 0;
+        if (_hasFix) {
+            refreshCandidates(true);
+        }
+        return true;
+    }
+
+    function setMode(mode as String, hopSetting as String) as Void {
+        _mode = mode;
+        _hopSetting = hopSetting;
+        _visited = {};
+        _target = null;
+        _navigating = false;
+        _arrivalCount = 0;
+        _arrivalCooldownUntil = 0;
+        _arrivalNoticeUntil = 0;
+        _arrivalEvent = false;
+        _arrived = false;
+        _pendingNext = null;
+        _hopFinished = false;
+        _lastSearchLat = null;
+        _lastSearchLon = null;
+        _lastSearchAt = 0;
+        if (_hasFix) {
+            refreshCandidates(true);
+        }
+    }
+
+    function openModeMenu() as Void {
+        _modeMenuOpen = true;
+        if (_mode.equals(MODE_FREE)) {
+            _modeMenuIndex = 0;
+        } else if (_hopSetting.equals(HOP_AUTO)) {
+            _modeMenuIndex = 1;
+        } else if (_hopSetting.equals(HOP_CONFIRM)) {
+            _modeMenuIndex = 2;
+        } else {
+            _modeMenuIndex = 3;
+        }
+    }
+
+    function closeModeMenu() as Void {
+        _modeMenuOpen = false;
+    }
+
+    function isModeMenuOpen() as Boolean {
+        return _modeMenuOpen;
+    }
+
+    function moveModeMenu(delta as Number) as Boolean {
+        if (!_modeMenuOpen) {
+            return false;
+        }
+        _modeMenuIndex = (_modeMenuIndex + delta + 5) % 5;
+        return true;
+    }
+
+    function getModeMenuIndex() as Number {
+        return _modeMenuIndex;
+    }
+
+    // Returns false when the "exit" entry was selected.
+    function selectModeMenu() as Boolean {
+        if (!_modeMenuOpen) {
+            return false;
+        }
+        var index = _modeMenuIndex;
+        _modeMenuOpen = false;
+        if (index == 0) {
+            setMode(MODE_FREE, HOP_AUTO);
+            return true;
+        }
+        if (index == 1) {
+            setMode(MODE_HOP, HOP_AUTO);
+            return true;
+        }
+        if (index == 2) {
+            setMode(MODE_HOP, HOP_CONFIRM);
+            return true;
+        }
+        if (index == 3) {
+            setMode(MODE_HOP, HOP_STOP);
+            return true;
+        }
+        return false;
+    }
+
+    function consumeArrivalEvent() as Boolean {
+        if (!_arrivalEvent) {
+            return false;
+        }
+        _arrivalEvent = false;
         return true;
     }
 
@@ -254,5 +536,45 @@ class StationHopState {
 
     function getLastSearchAt() as Number {
         return _lastSearchAt;
+    }
+
+    function getMode() as String {
+        return _mode;
+    }
+
+    function getHopSetting() as String {
+        return _hopSetting;
+    }
+
+    function getVisitedCount() as Number {
+        return _visited.size();
+    }
+
+    function isVisited(id as Number) as Boolean {
+        return _visited.hasKey(id);
+    }
+
+    function isArrived() as Boolean {
+        return _arrived;
+    }
+
+    function isArrivalNotice() as Boolean {
+        return _now < _arrivalNoticeUntil;
+    }
+
+    function getPendingNext() as Dictionary? {
+        return _pendingNext;
+    }
+
+    function isHopFinished() as Boolean {
+        return _hopFinished;
+    }
+
+    function getArrivalCount() as Number {
+        return _arrivalCount;
+    }
+
+    function getArrivalCooldownUntil() as Number {
+        return _arrivalCooldownUntil;
     }
 }

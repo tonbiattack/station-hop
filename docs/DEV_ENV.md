@@ -89,16 +89,18 @@ python -m unittest discover -s tests -v
 
 確認済み（2026-12-26, SDK 9.3.0, fr165m）:
 
-- `monkeyc` ビルド成功。Issue #4 時点のビルド統計: Code 8037 bytes / Data 198874 bytes / Total 206911 bytes (26.31% of 786432)、PRG 317180 bytes。
-- Monkey C 単体テスト 41 件 PASS（`./scripts/test.ps1 -Device fr165m`）。Python テスト 31 件 PASS。
+- `monkeyc` ビルド成功。Issue #5 時点のビルド統計: Code 11774 bytes / Data 199704 bytes / Total 211478 bytes (26.89% of 786432)、PRG 328908 bytes。
+- Monkey C 単体テスト 57 件 PASS（`./scripts/test.ps1 -Device fr165m`）。Python テスト 31 件 PASS。
 - 自由探索モード: GPS待機 → 候補一覧（近隣10駅、駅名・相対方向・直線距離）→ UP/DOWN 選択 → START 決定 → ナビ画面（駅名・路線名・矢印・距離）→ BACK で候補へ戻る。
-- 候補再検索で選択中の駅IDが維持されること（単体テスト `testStateRefreshPreservesSelection`、シミュレーターで BACK 後に神泉が選択されたまま）。
+- 駅巡りモード: BACK でモードメニュー（自由探索 / 駅めぐり 自動 / 駅めぐり 確認 / 駅めぐり 停止 / 終了）。候補一覧で START するとナビ開始。到着後は「到着」「次の駅」を表示し、確認式では START で次駅へ進む。自動式では到着後に次の未訪問駅へ切り替わる。
+- 到着判定は目標代表点の半径75m以内で有効なGPSが連続3回。到着後10秒クールダウン。GPS喪失時は到着判定と自動切替を停止する。
+- 候補再検索で選択中の駅IDが維持されること（単体テスト `testStateRefreshPreservesSelection`、シミュレーターで BACK 後に神泉が選択されたまま）。駅巡り中の目的駅IDも固定される（`testHopTargetStableWhileNavigating`）。
 - GPS喪失（シミュレーターの GPS Quality を Not Available に変更）で「GPS待機」「位置情報を取得中」を表示し、候補を消すこと。
 - データ範囲外（Set Position で 10.0, 10.0 に変更）で「データ範囲外」「対応地域外です」を表示し、ウォッチドッグで落ちないこと。
 - 同名駅の識別（路線名併記）と長い駅名の切詰め。方向不明時は矢印を出さず「方向取得中」。
 - メモリ計測: 収録データ 164296 bytes (20.9%)、合成 100/500/1000/5000、全国 9033 駅 350208 bytes (44.5%)。すべてシミュレーター上。
 - `Position.getInfo()` のポーリングで緯度経度取得（35.658000, 139.701600）。
-- 物理ボタン UP/DOWN/START/BACK の入力。
+- 物理ボタン UP/DOWN/START/BACK の入力。fr165m では LIGHT/KEY_MENU がアプリに届かないため、モードメニューは BACK で開く。
 - `ActivityRecording.createSession({:name=>"Station Hop Probe", :sport=>Activity.SPORT_GENERIC})` の start / stop / save / discard。
 - 日本語文字列の表示（シミュレーター言語 jpn）。
 
@@ -109,9 +111,17 @@ python -m unittest discover -s tests -v
 - 全国データ（9033 駅）の実機動作。シミュレーターでは上限内だが、実機では未検証。
 - `Position.enableLocationEvents` のコールバック（シミュレーターでは呼ばれなかったため、実装はポーリングを採用）。
 - 実機 GPS の精度・更新間隔・電池消費。
+- 実機での到着判定（75m/連続3回/10秒クールダウン）と振動、自動切替の体感。
 - `ActivityRecording` の Garmin Connect 同期、標準ランとの記録差異。
 - コンパス / 停止時の方位、振動、実機の日本語フォント表示。
 - Data Field としての動作。
+
+### Issue #5 のシミュレーター確認メモ
+
+- シミュレーターの GPS Quality はアプリ再読み込み後に Off へ戻ることがある。Set Position の後に Settings → Set GPS Quality で Good を選ぶ必要がある。
+- モードメニューは BACK で開く。LIGHT/KEY_MENU は fr165m のシミュレーターでアプリに届かなかった。
+- 到着画面のフッターは 390×390 の丸型で見切れないよう 2 行に分割した（例: `START 次へ` / `BACK 候補`）。
+- 到着後の自動切替は、確認式で「到着 → 次の駅 → START で次駅へ」、自動式で「到着 → 次の未訪問駅へ切替」を確認した。実機での連続切替防止は未検証。
 
 ### Issue #4 のシミュレーター確認メモ
 
