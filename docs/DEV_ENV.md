@@ -196,7 +196,9 @@ Issue #1 に追加された「標準ランニングとの記録互換性」の�
 - シミュレーターで `monkeydo bin/station-hop-field.prg fr165m` を直接実行すると Data Field が起動し、`GPS待機` を表示するところまでは確認した。`compute()` は `Activity.Info.currentLocation` を使うように変更し、`Position.getInfo()` の確保で起きていた `Out Of Memory Error` は再現しなくなった。ただしシミュレーターでは `currentLocation` が null のため `GPS待機` のままになる。検索ロジックは単体テスト `testStationSearchOneNearest` で確認した。実機での `currentLocation` の挙動は未確認。
 - シミュレーターの `Simulation > Activity Select` でアクティビティを開始し、`Data Fields` メニューからデータフィールドを割り当てる検証は、メニュー操作の座標特定に時間がかかり未完了。1/2/3/4 分割レイアウトの欠け・視認性、標準ランのページループ内での表示、上/下スワイプで標準ページに戻れることは未確認。実機での Data Field 動作も未確認。
 - 単体テストは 81 件が PASS（`testStationSearchOneNearest` を追加）。標準ランニングとの共存と Data Field のメモリ最適化は Issue #22 で追跡する。
-- 実機 Forerunner 165 Music で確認: 最小 Data Field は `Hello` を表示して起動成功。フル版は `GARMIN\Apps` への USB コピー後に選択できるが、駅名・矢印・距離を出さず IQ ロゴのまま停止した。ログ `GARMIN\Apps\LOGS\CIQ_LOG.YML` は 0 バイト。原因は実機で確認中。
+- 実機 Forerunner 165 Music で確認: 最小 Data Field は `Hello` を表示して起動成功。フル版は `GARMIN\Apps` への USB コピー後に選択でき、`GPS待機` を表示するところまでは到達したが、固定のまま遷移しなかった。
+- 原因: `compute()` が `Nav.relativeDirection(_pos, ...)` を呼び、モジュール変数 `_pos` が未代入 (null) だったため、常に `:valid => false / :reason => "no_info"` が返っていた。`Nav.computeRelative(_lat, _lon, info.currentHeading, ...)` に修正し、heading がない場合は矢印を省略して駅名と距離だけ表示する。
+- 修正後のビルド: Code 4973 bytes / Data 134107 bytes / Total 139080 bytes / PRG 242300 bytes。Data Field 上限 262144 bytes の約53.1%。単体テスト 81 件 PASS。
 - メモリ削減のため、Data Field の駅名は 3973 個の String 配列を廃止し、`NAME_CHUNKS`（3 チャンク、各 30000 バイト未満）+ `NAME_OFFSETS` + `NAME_CHUNK_STARTS` に圧縮した。Device App 側は `NAMES` に加えて同じチャンク表も持つ。
 
 ### Issue #9 のシミュレーター確認メモ
