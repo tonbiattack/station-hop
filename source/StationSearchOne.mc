@@ -32,6 +32,18 @@ module StationSearchOne {
     var mid = 0;
     var midKey = 0;
 
+    function nameAt(index as Number) as String {
+        var start = StationData.NAME_OFFSETS[index] as Number;
+        var end = (StationData.NAME_OFFSETS[index + 1] as Number) - 1;
+        var chunk = 0;
+        while (chunk + 1 < StationData.NAME_CHUNK_STARTS.size() &&
+               start >= (StationData.NAME_CHUNK_STARTS[chunk + 1] as Number)) {
+            chunk++;
+        }
+        var base = StationData.NAME_CHUNK_STARTS[chunk] as Number;
+        return StationData.NAME_CHUNKS[chunk].substring(start - base, end - base);
+    }
+
     function nearestOne() as Dictionary? {
         cellDeg = StationData.GRID_CELL_DEGREES;
         latCell = Math.floor(queryLat / cellDeg).toNumber();
@@ -87,7 +99,7 @@ module StationSearchOne {
         }
         return {
             :index => bestIndex,
-            :name => StationData.NAMES[bestIndex],
+            :name => nameAt(bestIndex),
             :lat => StationData.LATS[bestIndex],
             :lon => StationData.LONS[bestIndex]
         };

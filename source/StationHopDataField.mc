@@ -113,7 +113,7 @@ class StationHopDataField extends WatchUi.DataField {
                 return;
             }
             _stationId = StationSearchOne.bestIndex;
-            _stationName = StationData.NAMES[StationSearchOne.bestIndex] as String;
+            _stationName = StationSearchOne.nameAt(StationSearchOne.bestIndex);
             _stationLat = (StationData.LATS[StationSearchOne.bestIndex] as Number) / 100000.0;
             _stationLon = (StationData.LONS[StationSearchOne.bestIndex] as Number) / 100000.0;
         }

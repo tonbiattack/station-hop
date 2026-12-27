@@ -441,6 +441,42 @@ def _mc_escape(value: str) -> str:
     return value.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n")
 
 
+def _name_table(
+    stations: Sequence[Dict[str, Any]],
+) -> Tuple[List[str], List[int], List[int]]:
+    """Build a compact name table: newline-terminated chunks plus offsets.
+
+    The Data Field has a very small heap, so storing thousands of separate
+    String objects is too expensive. A few chunk strings and an offset array
+    keep the same names with far fewer objects. Chunks stay below the Monkey C
+    string size limit (32767 bytes).
+    """
+    names = [s["name"] for s in stations]
+    chunks: List[str] = []
+    offsets: List[int] = []
+    chunk_starts: List[int] = []
+    current: List[str] = []
+    current_bytes = 0
+    global_pos = 0
+    for name in names:
+        entry = name + "\n"
+        entry_bytes = len(entry.encode("utf-8"))
+        if current and current_bytes + entry_bytes > 30000:
+            chunks.append("".join(current))
+            current = []
+            current_bytes = 0
+        if not current:
+            chunk_starts.append(global_pos)
+        offsets.append(global_pos)
+        current.append(entry)
+        current_bytes += entry_bytes
+        global_pos += len(entry)
+    if current:
+        chunks.append("".join(current))
+    offsets.append(global_pos)
+    return chunks, offsets, chunk_starts
+
+
 def build_grid(
     stations: Sequence[Dict[str, Any]],
     cell_degrees: float = GRID_CELL_DEGREES,
@@ -489,6 +525,10 @@ def write_monkeyc(dataset: Dict[str, Any], path: Path) -> None:
     lats = ", ".join(str(s["lat"]) for s in stations)
     lons = ", ".join(str(s["lon"]) for s in stations)
     names = ", ".join(f'"{_mc_escape(s["name"])}"' for s in stations)
+    name_chunks, name_offsets, name_chunk_starts = _name_table(stations)
+    name_chunks_text = ", ".join(f'"{_mc_escape(c)}"' for c in name_chunks)
+    name_offsets_text = ", ".join(str(o) for o in name_offsets)
+    name_chunk_starts_text = ", ".join(str(o) for o in name_chunk_starts)
     lines = ", ".join(f'"{_mc_escape(s["line"])}"' for s in stations)
     grid = build_grid(stations)
     grid_keys = ", ".join(str(k) for k in grid["keys"])
@@ -530,6 +570,9 @@ module StationData {{
     var LATS = [{lats}];
     var LONS = [{lons}];
     var NAMES = [{names}];
+    var NAME_CHUNKS = [{name_chunks_text}];
+    var NAME_OFFSETS = [{name_offsets_text}];
+    var NAME_CHUNK_STARTS = [{name_chunk_starts_text}];
     var LINES = [{lines}];
     var REGION_IDS = [{region_ids}];
     var REGION_NAMES = [{region_names}];
@@ -559,7 +602,10 @@ def write_monkeyc_field(
     stations = dataset["stations"]
     lats = ", ".join(str(s["lat"]) for s in stations)
     lons = ", ".join(str(s["lon"]) for s in stations)
-    names = ", ".join(f'"{_mc_escape(s["name"])}"' for s in stations)
+    name_chunks, name_offsets, name_chunk_starts = _name_table(stations)
+    name_chunks_text = ", ".join(f'"{_mc_escape(c)}"' for c in name_chunks)
+    name_offsets_text = ", ".join(str(o) for o in name_offsets)
+    name_chunk_starts_text = ", ".join(str(o) for o in name_chunk_starts)
     grid = build_grid(stations, cell_degrees)
     grid_keys = ", ".join(str(k) for k in grid["keys"])
     grid_starts = ", ".join(str(s) for s in grid["starts"])
@@ -590,7 +636,9 @@ module StationData {{
     // overflows its stack on multi-thousand-element const arrays.
     var LATS = [{lats}];
     var LONS = [{lons}];
-    var NAMES = [{names}];
+    var NAME_CHUNKS = [{name_chunks_text}];
+    var NAME_OFFSETS = [{name_offsets_text}];
+    var NAME_CHUNK_STARTS = [{name_chunk_starts_text}];
     var GRID_KEYS = [{grid_keys}];
     var GRID_STARTS = [{grid_starts}];
     var GRID_INDICES = [{grid_indices}];
