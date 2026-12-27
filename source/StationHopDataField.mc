@@ -1,18 +1,16 @@
 import Toybox.Activity;
 import Toybox.Graphics;
 import Toybox.Lang;
+import Toybox.Math;
 import Toybox.Position;
 import Toybox.Time;
 import Toybox.WatchUi;
 
 // Module-level scratch values keep the compute() stack frame small enough
 // for the Data Field runtime.
-var _pos;
-var _coords;
 var _lat = 0.0;
 var _lon = 0.0;
 var _now = 0;
-var _nearest;
 var _rel;
 
 // Minimal Data Field prototype: shows the nearest station, a relative arrow,
@@ -52,7 +50,7 @@ class StationHopDataField extends WatchUi.DataField {
         _lon = coords[1] as Float;
         coords = null;
         _now = Time.now().value();
-        if (_stationId == null || _now - _lastSearch >= 5) {
+        if (_lastSearch == 0 || _now - _lastSearch >= 5) {
             _lastSearch = _now;
             StationSearchOne.queryLat = _lat;
             StationSearchOne.queryLon = _lon;
@@ -117,15 +115,14 @@ class StationHopDataField extends WatchUi.DataField {
             _stationLat = (StationData.LATS[StationSearchOne.bestIndex] as Number) / 100000.0;
             _stationLon = (StationData.LONS[StationSearchOne.bestIndex] as Number) / 100000.0;
         }
-        _rel = Nav.relativeDirection(_pos, _stationLat, _stationLon, Time.now().value(), 10);
-        if (!(_rel[:valid] as Boolean)) {
-            _hasFix = false;
-            _status = "GPS待機";
-            return;
-        }
+        _rel = Nav.computeRelative(_lat, _lon, info.currentHeading, _stationLat, _stationLon);
         _hasFix = true;
         _distance = _rel[:distance] as Float;
-        _direction = _rel[:direction] as Number;
+        if (_rel[:hasHeading] as Boolean) {
+            _direction = _rel[:direction] as Number;
+        } else {
+            _direction = null;
+        }
     }
 
     function onUpdate(dc as Dc) as Void {
@@ -148,7 +145,9 @@ class StationHopDataField extends WatchUi.DataField {
             name = name.substring(0, 4);
         }
         dc.drawText(w / 2, 2, Graphics.FONT_XTINY, name, Graphics.TEXT_JUSTIFY_CENTER);
-        drawArrow(dc, _direction as Number, w / 2, h / 2);
+        if (_direction != null) {
+            drawArrow(dc, _direction as Number, w / 2, h / 2);
+        }
         dc.drawText(
             w / 2,
             h - 22,
